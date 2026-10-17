@@ -23,6 +23,7 @@
 import { readFileSync, writeFileSync, mkdirSync, cpSync, rmSync, existsSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { gzipSync, brotliCompressSync, constants } from "node:zlib";
+import { createHash } from "node:crypto";
 
 const argv = process.argv.slice(2);
 const opt = (n, d) => { const i = argv.indexOf("--" + n); return i >= 0 ? argv[i + 1] : d; };
@@ -30,7 +31,7 @@ const WEB = resolve(opt("web", "web"));
 const OUT = resolve(opt("out"));
 const NAMES = opt("names", "base,ascii,libtail,libinert,libfetch,seedinert,seedfetch,inertall,fetchall").split(",");
 
-const baseHtml = readFileSync(join(WEB, "index.html"), "utf8");
+const baseHtml = readFileSync(opt("src") ? resolve(opt("src")) : join(WEB, "index.html"), "utf8");
 
 /* ------------------------------------------------------------------ helpers */
 function once(html, find, replace, label) {
@@ -125,12 +126,12 @@ function tLibrary(html, mode, extras) {
         ? `const r = await fetch("assets/library/" + d.id + ".json"); if (!r.ok) throw new Error("library " + d.id + ": HTTP " + r.status); d.pages = await r.json();`
         : `const n = document.getElementById("guidon-lib-" + d.id); if (!n) throw new Error("library " + d.id + ": data block missing"); d.pages = JSON.parse(n.textContent);`}
       return d;
-    })());
+    })().catch((e) => { delete __pagesP[d.id]; throw e; })); /* a failed load must be retryable, never a cached rejection */
   }
 `;
   body = once(body, "  function byId(id) {", helper + "  function byId(id) {", "library byId anchor");
   body = once(body, "    if (activeDoc) return renderDetail(mount);\n    return renderList(mount);",
-    "    if (activeDoc) { const __d = byId(activeDoc); if (__d) { try { await ensurePages(__d); } catch (e) { mount.appendChild(el(\"p.hint\", { text: \"This document could not be loaded: \" + (e && e.message) })); return; } } return renderDetail(mount); }\n    return renderList(mount);", "library render tail");
+    "    if (activeDoc) { const __d = byId(activeDoc); if (__d) { try { await ensurePages(__d); } catch (e) { const __back = el(\"button.btn.sm.ghost\", { type: \"button\", text: \"Back to the Reference Library\" }); __back.addEventListener(\"click\", () => backToList(mount)); mount.appendChild(el(\"p.hint\", { id: \"library-load-error\", text: \"This publication has not finished downloading to this device yet. Connect to the internet once, then open it again.\" })); mount.appendChild(__back); return; } } return renderDetail(mount); }\n    return renderList(mount);", "library render tail");
   html = replaceBlockBody(html, libBlk, body);
   let inertBlocks = "";
   for (const d of docs) {
@@ -263,12 +264,75 @@ function tSeedFetch(html, extras) {
   return html;
 }
 
+/** Standalone only: the four vendored PDF scripts become inert text/plain blocks; the SAME deferral shims the web
+ *  build uses (src/pdf-defer.js, src/pdfjs-defer.js) are appended with their loadScript() reading the inert text
+ *  instead of fetching a sibling file (a file:// page has no siblings). */
+function tPdfInert(html) {
+  const NEEDLES = [["PDFLib={})", "pdf-lib.js"], ["window.GUIDON_DA4856_B64 =", "da4856.js"], ['define("pdfjs-dist/build/pdf",[]', "pdfjs.js"], ['define("pdfjs-dist/build/pdf.worker",[]', "pdfjs-worker.js"]];
+  for (const [needle, file] of NEEDLES) {
+    const idx = html.indexOf(needle);
+    if (idx < 0) throw new Error("variants: pdf needle not found: " + needle);
+    const blk = scriptBlockAround(html, idx);
+    html = html.slice(0, blk.open) + `<script type="text/plain" data-guidon-asset="assets/${file}">` + html.slice(blk.openEnd);
+  }
+  const inertLoader = (srcFile) => {
+    let s = readFileSync(join(WEB, "..", "src", srcFile), "utf8");
+    const a = s.indexOf("  function loadScript(src) {");
+    const b = s.indexOf("  /** Loads the");
+    if (a < 0 || b < 0) throw new Error("variants: loadScript not found in " + srcFile);
+    const fn = `  function loadScript(src) {
+    return new Promise((resolve, reject) => {
+      const t = document.querySelector('script[type="text/plain"][data-guidon-asset="' + src + '"]');
+      if (!t) return reject(new Error("missing inline asset " + src));
+      if (document.querySelector('script[data-guidon-asset="' + src + '"][data-loaded="1"]')) return resolve();
+      const s = document.createElement("script");
+      s.dataset.guidonAsset = src; s.dataset.loaded = "1";
+      s.textContent = t.textContent;
+      document.head.appendChild(s);
+      resolve();
+    });
+  }
+
+`;
+    return s.slice(0, a) + fn + s.slice(b);
+  };
+  const tail = `<script>\n${inertLoader("pdf-defer.js")}\n</script>\n<script>\n${inertLoader("pdfjs-defer.js")}\n</script>\n`;
+  return once(html, "</script>\n</body>\n</html>", "</script>\n" + tail + "</body>\n</html>", "document terminator (pdf inert)");
+}
+
+/** Every classic inline <script> in <body> over 2 KB becomes assets/s<NN>.js (same text, same order, one file per
+ *  block so evaluation order, error isolation and strict-mode scoping are exactly what they were). Exists to measure
+ *  V8 code caching, which Chromium keeps for external scripts and never for inline ones. */
+function tExternalScripts(html, extras) {
+  const headEnd = html.indexOf("</head>");
+  const re = /<script\b([^>]*)>([\s\S]*?)<\/script>/g;
+  let out = "", last = 0, n = 0, m;
+  while ((m = re.exec(html))) {
+    const attrs = m[1] || "";
+    if (m.index < headEnd || /\btype\s*=/.test(attrs) || /\bsrc\s*=/.test(attrs) || m[2].length < 2048) continue;
+    const file = "assets/s" + String(n++).padStart(2, "0") + ".js";
+    extras.files[file] = Buffer.from(m[2], "utf8");
+    out += html.slice(last, m.index) + `<script src="${file}"></script>`;
+    last = m.index + m[0].length;
+  }
+  return out + html.slice(last);
+}
+
 /* ------------------------------------------------------------------ assemble */
 function build(name) {
   const extras = { files: {} };
   let html = baseHtml;
   switch (name) {
-    case "base": break;
+    case "libfetchascii": html = tLibrary(html, "fetch", extras); html = tAscii(html); break;
+    case "libinertascii": html = tLibrary(html, "inert", extras); html = tAscii(html); break;
+    case "sascii": html = tAscii(html); break;
+    case "ext": html = tExternalScripts(html, extras); break;
+    case "extfetchall": html = tLibrary(html, "fetch", extras); html = tSeedFetch(html, extras); html = tExternalScripts(html, extras); break;
+    case "extinertall": html = tLibrary(html, "inert", extras); html = tCyberLazy(tLoadContentLazy(tSeedInert(html))); html = tExternalScripts(html, extras); break;
+    case "base": case "sbase": break;
+    case "spdf": html = tPdfInert(html); break;
+    case "sinert": html = tPdfInert(html); html = tLibrary(html, "inert", extras); html = tCyberLazy(tLoadContentLazy(tSeedInert(html))); break;
+    case "sinertlite": html = tLibrary(html, "inert", extras); html = tCyberLazy(tLoadContentLazy(tSeedInert(html))); break;
     case "ascii": html = tAscii(html); break;
     case "libtail": html = tLibTail(html); break;
     case "libinert": html = tLibrary(html, "inert", extras); break;
@@ -303,8 +367,24 @@ for (const name of NAMES) {
     writeFileSync(join(dir, rel), buf);
     extraBytes += buf.length;
   }
+  // service worker for this variant: SAME file the build writes, PRECACHE extended with the variant's data files (all
+  // of them CRITICAL, i.e. install fails as a whole exactly like today's single index.html), VERSION = content hash
+  {
+    let sw = readFileSync(join(WEB, "sw.js"), "utf8");
+    const m = sw.match(/const PRECACHE = JSON\.parse\("(.*)"\);/);
+    if (!m) throw new Error("variants: PRECACHE literal not found in web/sw.js");
+    const list = JSON.parse(JSON.parse('"' + m[1] + '"'));
+    const extra = Object.keys(extras.files).map((f) => "./" + f);
+    const hash = createHash("sha256").update(html).update(JSON.stringify(list.concat(extra))).update(Buffer.concat(Object.values(extras.files))).digest("hex").slice(0, 12);
+    sw = sw.replace(/const VERSION = "[0-9a-f]+";/, `const VERSION = "${hash}";`)
+      .replace(/const PRECACHE = JSON\.parse\(".*"\);/, () => "const PRECACHE = JSON.parse(" + JSON.stringify(JSON.stringify(list.concat(extra))) + ");")
+      .replace('const CRITICAL = ["./index.html"];', () => "const CRITICAL = " + JSON.stringify(["./index.html"].concat(extra)) + ";");
+    writeFileSync(join(dir, "sw.js"), sw);
+  }
   const doc = Buffer.from(html, "utf8");
   report[name] = { html: comp(doc), extraFiles: Object.keys(extras.files).length, extraBytes, extraGz: Object.values(extras.files).reduce((a, b) => a + gzipSync(b, { level: 9 }).length, 0) };
   console.log(`${name.padEnd(12)} index.html ${(doc.length / 1048576).toFixed(2)} MB (gz ${(report[name].html.gz / 1048576).toFixed(2)} MB)  + ${report[name].extraFiles} files ${(extraBytes / 1048576).toFixed(2)} MB`);
 }
-writeFileSync(join(OUT, "variants-report.json"), JSON.stringify(report, null, 1));
+let prev = {};
+try { prev = JSON.parse(readFileSync(join(OUT, "variants-report.json"), "utf8")); } catch (e) { /* first run */ }
+writeFileSync(join(OUT, "variants-report.json"), JSON.stringify(Object.assign(prev, report), null, 1));

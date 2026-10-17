@@ -55,6 +55,13 @@ for (const v of VARIANTS) {
       await page.waitForTimeout(600);
       out.libSearchHits = await page.evaluate(() => document.querySelectorAll("#route mark").length);
     }
+    // the PDF stacks: web builds fetch assets/*.js, the standalone-inert variants read their inline text
+    out.pdf = await page.evaluate(async () => {
+      if (!(window.G && G.pdfAssets && G.pdfjsAssets)) return "no shims (inline eager build)";
+      const before = { lib: !!(window.PDFLib || window.pdfLib), js: !!window.pdfjsLib };
+      await G.pdfAssets.ensure(); await G.pdfjsAssets.ensure();
+      return { before, after: { lib: !!(window.PDFLib || window.pdfLib), b64: !!window.GUIDON_DA4856_B64, js: !!window.pdfjsLib, worker: !!window.pdfjsWorker } };
+    }).catch((e) => "ERR " + e.message);
     // moi lookup contract
     out.moi = await page.evaluate(() => { try { return typeof G.moiImport === "object"; } catch (e) { return "err"; } });
     // a route that reads many seed keys
