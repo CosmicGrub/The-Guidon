@@ -1,7 +1,8 @@
 // diet-smoke.mjs --root <variants dir> --variants a,b,c : does every variant still boot to Home and keep the contracts the spike touches?
 import { chromium } from "playwright";
 import { serve } from "../server.mjs";
-import { resolve } from "node:path";
+import { resolve, join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { seedProfile, PROBE_INIT } from "./diet-common.mjs";
 
 const argv = process.argv.slice(2);
@@ -12,7 +13,7 @@ const { server, url } = await serve(ROOT);
 const browser = await chromium.launch();
 let bad = 0;
 for (const v of VARIANTS) {
-  const base = url + v + "/";
+  const base = argv.includes("--file") ? pathToFileURL(join(ROOT, v)).href + "/" : url + v + "/";
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 880 }, serviceWorkers: "block" });
   const page = await ctx.newPage();
   const noise = [];
