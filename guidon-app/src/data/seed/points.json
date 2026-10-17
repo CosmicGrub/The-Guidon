@@ -1,0 +1,20 @@
+{
+"version": "2.0.0",
+"generatedAsOf": "2026-07",
+"system": "Semi-Centralized (SGT / SSG)",
+"totalMax": 800,
+"disclaimer": "PRACTICE ESTIMATE ONLY — your official total is the PPW in IPPS-A. Verify with your S-1.",
+"note": "Total maximum promotion points: 800 (hard cap) across exactly the 4 categories above (training 280, awards 145, militaryEd 240, civilianEd 135 — SGT caps; SSG caps differ per each category's own note). Board evaluation (bearing, knowledge, oral communication) determines whether you're RECOMMENDED to compete for these points at all, but does not itself add a separate 'board score' points category to the 800-point total. Self-development investments in civilian education and military education are the highest-yield long-term point sources. For current cut scores by MOS, contact your S1 or check HRC.army.mil.",
+"categories": [
+{"id":"training","label":"Military training (weapons + AFT)","max":280,"note":"Weapons qualification (160 SGT / 110 SSG, hit-count scored, valid 24 months) plus AFT promotion points (120). AFT points are not raw score ÷ 5."},
+{"id":"awards","label":"Awards, decorations & achievements","max":145,"note":"SSG cap is 165. Combat-zone service adds 2 points per month inside this cap (max 30 SGT / 60 SSG). Unrecorded awards are the most common cause of a low PPW — check IPPS-A."},
+{"id":"militaryEd","label":"Military education","max":240,"note":"SSG cap is 245. This category is resident/correspondence military education points only — it does NOT include the flat 150-point BLC/ALC completion bonus (BLC toward SGT, ALC toward SSG); that bonus sits on top of the 800-point ceiling entirely, not inside this 240-point cap. Resident ATRRS training 4 points per week (110/115 cap), correspondence 1 point per 5 hours (90 cap), Commandant's List 20 / Distinguished Honor Graduate 40, Ranger/SF/Sapper 40.","verifiedAgainst":{"domain":"Board Prep","date":"2026-08-24"}},
+{"id":"civilianEd","label":"Civilian education","max":135,"note":"SSG cap is 160. Degree +20 (timing rules apply), credentials up to 50 (15 MOS-enhancing / 10 professional / 5 personal), CLEP-DANTES 2 points per credit hour, DLPT 1/1 = 25."}
+],
+"coaching": [
+{"when":"training","below":0.6,"tip":"Your biggest lever is usually the fitness test and weapons qual — and both EXPIRE. Re-testing before the window closes can be worth dozens of points overnight."},
+{"when":"civilianEd","below":0.5,"tip":"Civilian education is capped at 135 points (SGT) / 160 (SSG). CLEP testing and community college courses both count — submit official transcripts to your S1 to ensure credits appear in your packet."},
+{"when":"militaryEd","below":0.4,"tip":"Correspondence courses and technical certs are point sources you fully control. Knock out credentialing (e.g., through Army COOL) between other requirements."},
+{"when":"awards","below":0.3,"tip":"Awards are earned, not farmed — but make sure every certificate you've earned is actually in iPERMS and on your DA 3355. Missing paperwork = missing points."}
+]
+}

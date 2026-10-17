@@ -44,7 +44,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { bootApp, ok, bad, check, finish, waitForRoute, until, expectNoConsoleNoise, PERSONAL_PROFILE } from "./testkit.mjs";
 import { assembleBank } from "./assemble-bank.mjs";
-import { readSeed, writeSeed } from "./seed-io.mjs";
+import { readSeed, writeSeed, copySeed } from "./seed-io.mjs";
 import { WAVE3, VALID_QUOTE_KIND, parseLegacyCitation, renderCitation } from "./cite-schema.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -179,7 +179,7 @@ for (const [source, want, why] of WAVE1_SHAPES) {
 const tmpDir = mkdtempSync(path.join(os.tmpdir(), "guidon-cite-"));
 const tmpSeed = path.join(tmpDir, "index.html");
 const lint = (mutate) => {
-  copyFileSync(SEED, tmpSeed);
+  copySeed(SEED, tmpSeed);
   if (mutate) { const { data } = readSeed(tmpSeed); mutate(data); writeSeed(data, tmpSeed); }
   const r = spawnSync(NODE, [path.join(HERE, "lint-citation-schema.mjs"), "--seed", tmpSeed], { encoding: "utf8", maxBuffer: 1 << 26 });
   return { code: r.status, out: (r.stdout || "") + (r.stderr || "") };
@@ -209,7 +209,7 @@ try {
   /* ============================================================== *
    * 4. The migrator: legacy text in, arrays that render the same out
    * ============================================================== */
-  copyFileSync(SEED, tmpSeed);
+  copySeed(SEED, tmpSeed);
   const data = readSeed(tmpSeed).data;
   const legacyInputs = TABLE.map((r) => r[0]);
   const chosen = [];

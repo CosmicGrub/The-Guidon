@@ -53,6 +53,7 @@ import { pathToFileURL } from "node:url";
 import { ICON_TARGETS } from "./icon-spec.mjs";
 import { mergeContentPacks } from "./content-pack-engine.mjs";
 import { readWhatsNewFile, whatsNewLiteral, WHATS_NEW_FILE, WHATS_NEW_ANCHOR } from "./whats-new-rules.mjs";
+import { readSeedFiles, usesSeedFiles, SEED_ANCHOR, SEED_DIR } from "./seed-files.mjs";
 
 const SRC = "src/index.html";
 const PWA = "src/pwa.js";
@@ -538,6 +539,20 @@ function injectWhatsNew(html, file = WHATS_NEW_FILE) {
   return { html: sub(html, WHATS_NEW_ANCHOR, `RELEASE_NOTES: ${whatsNewLiteral(raw)},`, `What's New placeholder (${WHATS_NEW_ANCHOR})`), count: raw.length };
 }
 
+/**
+ * Boot-diet spike, standalone step: the seed lives in src/data/seed/<key>.json (tools/seed-files.mjs)
+ * and src/index.html carries SEED_ANCHOR. This writes the files back as the SAME one-line literal the
+ * old source had, so everything downstream (mergeSeedContentPacks, seedAsJsonParse, both outputs) runs
+ * unchanged and the built pages are byte-identical. MUST NOT silently skip: a placeholder with no
+ * files, or an inline literal AND files, is a hard failure. A source that still carries the old inline
+ * literal (no anchor) is passed through untouched so a stand-in file keeps working.
+ */
+function injectSeed(html) {
+  if (!usesSeedFiles(html)) return { html, fromFiles: false };
+  const seed = readSeedFiles(SEED_DIR);
+  return { html: sub(html, SEED_ANCHOR, `window.GUIDON_SEED = ${JSON.stringify(seed)};`, `seed placeholder (${SEED_ANCHOR})`), fromFiles: true, keys: Object.keys(seed).length };
+}
+
 /* ---------------- guest page (collective P3b, X2) ----------------
    dist/guest.html from src/guest.html + the SAME two sources the app
    carries: src/app-modules/room-schema.js verbatim (ONE schema module,
@@ -737,6 +752,12 @@ async function main() {
     `window.GUIDON_APP_VERSION = "${pkg.version}";\nwindow.GUIDON_BUILD_DATE = "${buildDate}";\nwindow.GUIDON_BUILD_SHA = "${buildSha}";\nwindow.GUIDON_BUILD_DIRTY = ${buildDirty};`,
     "app version/build date/sha"
   );
+
+  /* ---------------- seed files -> the inline literal (both builds) ----------------
+     See injectSeed(): src/data/seed/*.json is written back as the one-line seed
+     literal before anything else touches it. */
+  const seedFiles = injectSeed(src);
+  src = seedFiles.html;
 
   /* ---------------- What's New entries (both builds) ----------------
      src/data/whats-new.json -> G.whatsNew.RELEASE_NOTES; see injectWhatsNew().
@@ -1101,6 +1122,7 @@ async function main() {
   // mergeSeedContentPacks() throws rather than skips on an unexpected seed
   // shape (see its own header), so by the time main() gets here seedMerge.merge
   // always exists - this line has nothing to report other than success.
+  console.log(`  seed                          ${seedFiles.fromFiles ? `${seedFiles.keys} files from ${SEED_DIR}/ written back as the inline literal (both builds)` : "inline literal in src/index.html (no seed files)"}`);
   console.log(`  What's New                    ${whatsNew.count} entries from ${WHATS_NEW_FILE} written into G.whatsNew.RELEASE_NOTES (both builds)`);
   console.log(`  content packs                 ${seedMerge.merge.modules.length} merged (${seedMerge.merge.staticCounts.board} seed + packs = ${seedMerge.merge.finalCounts.board} board / ${seedMerge.merge.finalCounts.doctrine} doctrine / ${seedMerge.merge.finalCounts.scenarios} scenarios), fingerprint ${seedMerge.merge.finalized ? seedMerge.merge.finalized.contentHash : "(no finalize pass)"}`);
   console.log(seed.skipped
@@ -1125,4 +1147,4 @@ if (isMain) {
   main().catch((e) => { console.error(String(e.message || e)); process.exit(1); });
 }
 
-export { deriveThemeIds, assembleAppModules, mergeSeedContentPacks, injectWhatsNew, main };
+export { deriveThemeIds, assembleAppModules, mergeSeedContentPacks, injectWhatsNew, injectSeed, main };

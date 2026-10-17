@@ -1,0 +1,19 @@
+{
+"title": "Mock Promotion Board",
+"note": "A promotion board tests more than knowledge — it tests bearing, confidence, and how you carry yourself under pressure. This simulates the real thing: reporting procedure, timed questions, and a graded after-action review.",
+"disclaimer": "Study aid. Board format, scoring, and reporting procedures are set by YOUR board's president and unit SOP and vary by installation and command. AR 600-8-19 governs enlisted promotions generally; confirm your specific board's procedures with your chain of command and career counselor. Self-scoring here is an honest practice tool, not an official evaluation.",
+"asOf": "AR 600-8-19 (Enlisted Promotions) / DA PAM 600-25 (NCO Professional Development)",
+"reporting": {"intro":"At most boards you'll wait outside, then be called in. How you enter and report sets the board's first impression. A common sequence (yours may differ — follow your board SOP):","steps":[{"n":1,"t":"Wait to be called","d":"Stand at parade rest outside the board room. When the recorder calls you, come to attention."},{"n":2,"t":"Knock and enter","d":"Knock once (or per SOP), enter when acknowledged, and march to the reporting point in front of the board president using proper facing movements."},{"n":3,"t":"Halt and salute","d":"Halt roughly two steps from the board president, render a crisp salute, and hold it until it's returned."},{"n":4,"t":"Report","d":"Report clearly: '(Your rank and last name) reports to the president of the board.' Hold the salute until returned, then drop it."},{"n":5,"t":"Take your seat","d":"Sit only when directed. Sit at the position of attention — back straight, hands on thighs or as directed. Bearing holds the entire time."},{"n":6,"t":"Answer with confidence","d":"Address each member by rank. If you don't know, say so honestly and confidently — 'Sergeant, I do not know, but I will find out' — rather than guessing or rambling."},{"n":7,"t":"Report out","d":"When dismissed, come to attention, salute the president, report 'The board is dismissed' or per SOP, execute proper facing movements, and exit."}],"tips":["Uniform and grooming are inspected — a sharp uniform is points on the board.","Bearing under pressure IS the test. A calm 'I don't know' beats a panicked guess.","Speak up. Volume and clarity read as confidence.","Never argue with a board member. Answer, and move on."]},
+"rubric": [
+{"id":"knowledge","name":"Subject knowledge","weight":40,"d":"Accuracy and completeness of your answers against doctrine."},
+{"id":"bearing","name":"Military bearing","weight":25,"d":"Posture, confidence, and composure under pressure."},
+{"id":"communication","name":"Communication","weight":20,"d":"Clarity, volume, and directness of your answers."},
+{"id":"appearance","name":"Appearance","weight":15,"d":"Uniform, grooming, and attention to detail."}
+],
+"answerScale": [
+{"id":"nailed","label":"Nailed it","points":2,"d":"Complete, accurate, confident."},
+{"id":"partial","label":"Partial","points":1,"d":"Got the gist but missed detail or fumbled delivery."},
+{"id":"missed","label":"Missed","points":0,"d":"Wrong, blank, or 'I don't know.'"}
+],
+"composition": {"intro":"A promotion board is typically chaired by a board president (often the CSM or senior NCO) with several voting NCO members. Understanding the room lowers the fear.","points":["The board PRESIDENT runs the board and is usually the senior member (frequently the CSM).","Voting MEMBERS are NCOs senior to the Soldier being boarded.","A RECORDER (non-voting) manages administration and timing.","Members score independently across the rubric; scores are combined.","The board recommends promotion points / a 'go' per AR 600-8-19 and local SOP."]}
+}

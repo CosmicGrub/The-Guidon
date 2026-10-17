@@ -80,7 +80,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { bootApp, waitForRoute, clickWhenStable, until, check, expectNoConsoleNoise, finish } from "./testkit.mjs";
 import { assembleBank } from "./assemble-bank.mjs";
-import { readSeed, writeSeed as writeSeedFile } from "./seed-io.mjs";
+import { readSeed, writeSeed as writeSeedFile, copySeed } from "./seed-io.mjs";
 import { mergeContentPacks } from "./content-pack-engine.mjs";
 import { loadModules } from "./module-manifest.mjs";
 import { VALID_QUOTE_KIND, renderCitation } from "./cite-schema.mjs";
@@ -257,7 +257,7 @@ try {
   // The stand-in seed is a copy of the REAL seed with only the board swapped for the cards under test: the lint
   // gates every Wave 3 collection as well as the board, so a hand-built minimal seed would fail on "no records found".
   const writeSeed = (boardQuestions) => {
-    copyFileSync(path.join(APP, "src", "index.html"), SEED);
+    copySeed(path.join(APP, "src", "index.html"), SEED);
     const seedData = readSeed(SEED).data;
     seedData.board.questions = boardQuestions;
     writeSeedFile(seedData, SEED);

@@ -24,10 +24,11 @@
  * removed in a finally block so it's cleaned up even if an assertion above
  * it throws.
  */
-import { readFileSync, copyFileSync, unlinkSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, unlinkSync, existsSync, mkdtempSync, mkdirSync, cpSync, rmSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { readSeed, writeSeed } from "./seed-io.mjs";
+import { SEED_ANCHOR, SEED_DIR, usesSeedFiles } from "./seed-files.mjs";
 import { loadManifest } from "./content-manifest.mjs";
 import { renderCitation } from "./cite-schema.mjs";   // a card's source is a structured array since ROADMAP item F Wave 2
 
@@ -68,7 +69,10 @@ JSON.stringify(real.data) === real.raw
 // ── 2. writeSeed() against a temp copy — mutate, re-read, confirm ───────
 const tmpPath = join(tmpdir(), `guidon-seed-io-test-${process.pid}-${Date.now()}.html`);
 try {
-  copyFileSync(REAL_PATH, tmpPath);
+  // The INLINE shape (`window.GUIDON_SEED = {...};` on one line) is what src/index.html carried until the seed moved
+  // to src/data/seed/*.json; readSeed/writeSeed still support it, so this section keeps proving it, on a temp copy
+  // built by writing the real seed back inline into the real document.
+  writeFileSync(tmpPath, usesSeedFiles(realBefore) ? realBefore.replace(SEED_ANCHOR, "window.GUIDON_SEED = " + real.raw + ";") : realBefore);
   const tmpOriginal = readFileSync(tmpPath, "utf8");
 
   const { data: before } = readSeed(tmpPath);
@@ -145,6 +149,35 @@ try {
     : bad("an internal temp file was left behind after a failed write");
 } finally {
   if (existsSync(tmpPath)) unlinkSync(tmpPath);
+}
+
+// ── 2b. The FILES shape: the seed is src/data/seed/<key>.json and the document carries the placeholder ──
+if (usesSeedFiles(realBefore)) {
+  const dir = mkdtempSync(join(tmpdir(), `guidon-seed-files-${process.pid}-`));
+  try {
+    mkdirSync(join(dir, "data"), { recursive: true });
+    writeFileSync(join(dir, "index.html"), realBefore);
+    cpSync(SEED_DIR, join(dir, "data", "seed"), { recursive: true });
+    const snap = () => Object.fromEntries(readdirSync(join(dir, "data", "seed")).map((f) => [f, readFileSync(join(dir, "data", "seed", f), "utf8")]));
+    const filesBefore = snap();
+    const { data: d0 } = readSeed(join(dir, "index.html"));
+    JSON.stringify(d0) === real.raw ? ok("files shape: readSeed() returns exactly the object the real files describe (key order included)") : bad("files shape: readSeed() differs from the real seed");
+    d0.board.questions[3].concept = "SEED-FILES-TEST " + Date.now();
+    writeSeed(d0, join(dir, "index.html"));
+    const filesAfter = snap();
+    const changed = Object.keys(filesAfter).filter((f) => filesAfter[f] !== filesBefore[f]);
+    changed.length === 1 && changed[0] === "board.json"
+      ? ok("files shape: editing one card rewrote exactly one file (board.json), no other seed file moved")
+      : bad("files shape: expected only board.json to change, got " + JSON.stringify(changed));
+    const a = filesBefore["board.json"].split("\n"), b = filesAfter["board.json"].split("\n");
+    const diffLines = a.length === b.length ? a.filter((l, i) => l !== b[i]).length : -1;
+    diffLines === 1
+      ? ok("files shape: ... and exactly ONE line of that file changed - the property that lets two PRs editing different cards merge cleanly")
+      : bad("files shape: expected one changed line in board.json, got " + diffLines);
+    readFileSync(join(dir, "index.html"), "utf8") === realBefore ? ok("files shape: the document itself is untouched by a seed write") : bad("files shape: writeSeed() modified the HTML");
+    const again = writeSeed(readSeed(join(dir, "index.html")).data, join(dir, "index.html"));
+    JSON.stringify(snap()) === JSON.stringify(filesAfter) && again.bytesWritten > 0 ? ok("files shape: a second write of the same data changes no file (the serializer is deterministic)") : bad("files shape: a second write changed a file");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
 // ── 4. The real file must be completely untouched by this whole run ─────

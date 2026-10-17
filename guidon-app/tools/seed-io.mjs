@@ -36,9 +36,23 @@
  * src/index.html half-written or truncated — the original file is either
  * fully replaced or untouched, never partially so.
  */
-import { readFileSync, writeFileSync, renameSync, unlinkSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, renameSync, unlinkSync, existsSync, copyFileSync, cpSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { readSeedFiles, writeSeedFiles, usesSeedFiles } from "./seed-files.mjs";
 
 const MARKER = "window.GUIDON_SEED";
+/* Boot-diet spike: when the HTML carries the seed PLACEHOLDER instead of the literal, the seed is the
+   files in <dir of the html>/data/seed/ (tools/seed-files.mjs). readSeed/writeSeed keep their signature. */
+const filesDirFor = (path) => join(dirname(path), "data", "seed");
+
+/**
+ * Copies a seed-carrying document to another path WITH its seed: just the file when the seed is inline, the file plus
+ * its sibling data/seed/ folder when the seed lives in files. For tests that mutate a scratch copy.
+ */
+export function copySeed(from, to) {
+  copyFileSync(from, to);
+  if (usesSeedFiles(readFileSync(from, "utf8"))) cpSync(filesDirFor(from), filesDirFor(to), { recursive: true });
+}
 
 /**
  * Locates the seed assignment inside raw HTML text and splits it into three
@@ -99,6 +113,10 @@ function locateSeed(txt, path) {
  */
 export function readSeed(path = "src/index.html") {
   const txt = readFileSync(path, "utf8");
+  if (usesSeedFiles(txt)) {
+    const data = readSeedFiles(filesDirFor(path));
+    return { data, raw: JSON.stringify(data), path };
+  }
   const { json } = locateSeed(txt, path);
   let data;
   try {
@@ -138,7 +156,8 @@ export function readSeed(path = "src/index.html") {
  */
 export function writeSeed(newData, path = "src/index.html") {
   const txt = readFileSync(path, "utf8");
-  const { prefix, suffix } = locateSeed(txt, path);
+  const toFiles = usesSeedFiles(txt);
+  const { prefix, suffix } = toFiles ? { prefix: "", suffix: "" } : locateSeed(txt, path);
 
   const newJson = JSON.stringify(newData);
   if (typeof newJson !== "string") {
@@ -155,6 +174,12 @@ export function writeSeed(newData, path = "src/index.html") {
     // JSON), but this is the explicit "confirm it still parses" guard the
     // caller is promised — fail loudly rather than trust that invariant.
     throw new Error(`seed-io: serialized newData failed to re-parse as JSON (${e.message}). Aborting; file untouched.`);
+  }
+
+  if (toFiles) {
+    // each file is replaced atomically by writeSeedFiles(); only files whose bytes changed are touched
+    writeSeedFiles(newData, filesDirFor(path));
+    return { path, bytesWritten: Buffer.byteLength(newJson, "utf8") };
   }
 
   const newContent = prefix + newJson + suffix;

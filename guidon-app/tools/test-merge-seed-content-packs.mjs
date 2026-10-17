@@ -35,7 +35,7 @@
  * mergeSeedContentPacks() is already exported for exactly this reason.
  */
 import { readFileSync } from "node:fs";
-import { mergeSeedContentPacks } from "./build.mjs";
+import { mergeSeedContentPacks, injectSeed } from "./build.mjs";
 
 let fails = 0;
 const ok = (m) => console.log("  PASS  " + m);
@@ -69,7 +69,9 @@ console.log("build: mergeSeedContentPacks() refuses instead of silently skipping
 
 /* ---- (b) the same mutation against the REAL src/index.html ---- */
 {
-  const real = readFileSync("src/index.html", "utf8");
+  // The source document carries a placeholder; the build's own first step (injectSeed) writes src/data/seed/*.json
+  // back as the one-line literal, and THAT is the shape every later build step - and this test - sees.
+  const real = injectSeed(readFileSync("src/index.html", "utf8")).html;
   const marker = "window.GUIDON_SEED = ";
   const at = real.indexOf(marker);
   check(at >= 0 && real[at + marker.length] === "{", "(setup) the real src/index.html's GUIDON_SEED assignment is a plain object literal, as this test assumes", "real src/index.html shape changed - update this test's mutation");
