@@ -6465,8 +6465,10 @@ html[data-content-density="dense"] .readiness-val { font-size: 1.25rem; }
    inputs, selects and textareas get at least 16px on touch screens and on
    any screen up to 1023px wide - the same floor .ob-input already uses. */
 @media (pointer: coarse), (max-width: 1023px) {
-  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="image"]):not([type="hidden"]),
-  select, textarea { font-size: max(16px, 1em); }
+  /* :is() takes its most specific argument's weight (0,9,1) for all three,
+     so a single-class rule such as .wr-bullet-input (1rem, which is 15px at
+     the smaller text sizes) cannot pull a textarea or select back under. */
+  :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="image"]):not([type="hidden"]), select, textarea) { font-size: max(16px, 1em); }
 }
 a.res-url:hover{text-decoration:underline}
 .res-d{font-size:13px;color:var(--text-dim)}
@@ -15823,7 +15825,7 @@ window.G = window.G || {};
 
     // Search bar
     const searchBox = el("div.search-box");
-    const inp = el("input", { type: "search", placeholder: "Search concepts, terms, doctrine…", "aria-label": "Search definitions", style: "font-size:0.9rem" });
+    const inp = el("input", { type: "search", placeholder: "Search concepts, terms, doctrine…", "aria-label": "Search definitions", style: "font-size:max(0.9rem, 16px)" }); // 16px floor: iOS zooms the page on focus under 16px
     searchBox.appendChild(inp);
     mount.appendChild(searchBox);
 
@@ -40606,7 +40608,7 @@ window.G = window.G || {};
     // Search input
     const box = el("div.search-box");
     const inp = el("input", { type: "search", placeholder: "Search GUIDON…", autocomplete: "off",
-      "aria-label": "Global search", style: "font-size:1rem" });
+      "aria-label": "Global search", style: "font-size:max(1rem, 16px)" }); // 16px floor: iOS zooms the page on focus under 16px
     box.appendChild(inp);
     panel.appendChild(box);
 
