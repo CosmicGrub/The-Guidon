@@ -3,9 +3,15 @@
  *
  * §41 made .segmented scroll instead of wrap, which fixed reachability but left
  * no signal that scrolling was possible. On a 412px phone the Board Prep strip
- * reads "... POINTS | RE..." and stops. This asserts the hint appears exactly
+ * read "... POINTS | RE..." and stopped. This asserts the hint appears exactly
  * when it is needed and not otherwise - a permanent fade on a strip that fits
  * would be worse than no fade at all.
+ *
+ * UX audit 2026-12 A4: Board Drill's own mode strip now WRAPS under 600px
+ * (every mode visible, nothing to hint at), so the narrow-phone cases use
+ * Money's .tabbar, the longest strip that still scrolls (same scrollhint.js,
+ * same mask rules). A check below pins that Board Drill's strip no longer
+ * overflows on a phone.
  */
 import { chromium } from "playwright";
 import { serve } from "./server.mjs";
@@ -17,7 +23,7 @@ const bad = (m) => { fails++; console.log("  FAIL  " + m); };
 const { server, url } = await serve("web");
 const browser = await chromium.launch();
 
-async function stripState(width, height, hash) {
+async function stripState(width, height, hash, sel = ".segmented") {
   const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: width < 900 });
   const page = await ctx.newPage();
   const noise = [];
@@ -27,8 +33,8 @@ async function stripState(width, height, hash) {
   await page.waitForTimeout(500);
   await page.evaluate((h) => { location.hash = h; }, hash);
   await page.waitForTimeout(900);
-  const s = await page.evaluate(() => {
-    const el = document.querySelector(".segmented");
+  const s = await page.evaluate((sel) => {
+    const el = document.querySelector(sel);
     if (!el) return { none: true };
     return {
       attr: el.getAttribute("data-scroll"),
@@ -37,13 +43,13 @@ async function stripState(width, height, hash) {
       clientWidth: el.clientWidth,
       mask: getComputedStyle(el).maskImage || getComputedStyle(el).webkitMaskImage,
     };
-  });
+  }, sel);
   return { s, page, ctx, noise };
 }
 
 // --- narrow phone: the strip overflows, so the hint must appear ---
 {
-  const { s, page, ctx, noise } = await stripState(412, 842, "#/board");
+  const { s, page, ctx, noise } = await stripState(412, 842, "#/money", ".tabbar");
   s.overflows
     ? ok(`412px: strip overflows (${s.scrollWidth} > ${s.clientWidth}) as expected`)
     : bad("412px: strip did not overflow - test premise wrong");
@@ -57,17 +63,26 @@ async function stripState(width, height, hash) {
   // Scrolling to the end must flip the hint to the other side, not leave a
   // fade suggesting there is still more to the right.
   await page.evaluate(() => {
-    const el = document.querySelector(".segmented");
+    const el = document.querySelector(".tabbar");
     el.scrollLeft = el.scrollWidth;
     el.dispatchEvent(new Event("scroll"));
   });
   await page.waitForTimeout(300);
-  const end = await page.evaluate(() => document.querySelector(".segmented").getAttribute("data-scroll"));
+  const end = await page.evaluate(() => document.querySelector(".tabbar").getAttribute("data-scroll"));
   end === "back"
     ? ok('scrolled to the end: data-scroll flips to "back"')
     : bad(`at end expected "back", got ${JSON.stringify(end)}`);
 
   noise.length === 0 ? ok("412px: no console errors/warnings") : bad("console: " + noise[0]);
+  await ctx.close();
+}
+
+// --- A4: Board Drill's mode strip wraps on a phone instead of scrolling ---
+{
+  const { s, ctx } = await stripState(344, 882, "#/board");
+  !s.overflows && (s.attr === null || s.attr === undefined)
+    ? ok(`344px: Board Drill's mode strip wraps, every mode visible (${s.scrollWidth} <= ${s.clientWidth}), no scroll hint`)
+    : bad("344px: Board Drill's mode strip still scrolls: " + JSON.stringify(s));
   await ctx.close();
 }
 
@@ -95,11 +110,11 @@ async function stripState(width, height, hash) {
   await page.waitForTimeout(500);
   await page.evaluate(() => {
     document.documentElement.classList.add("high-contrast");
-    location.hash = "#/board";
+    location.hash = "#/money";
   });
   await page.waitForTimeout(900);
   const mask = await page.evaluate(() => {
-    const el = document.querySelector(".segmented");
+    const el = document.querySelector(".tabbar");
     return { attr: el.getAttribute("data-scroll"), mask: getComputedStyle(el).maskImage };
   });
   (!mask.mask || mask.mask === "none")
