@@ -1,11 +1,8 @@
 {
   "note": "Known iOS/WebKit layout defects that tools/verify-ios-webkit.mjs tolerates. This list may only SHRINK. The verifier fails on any defect that is not listed here, and also on any entry here that no longer reproduces - delete the entry in the same change that fixes it. Never add an entry to make a red run green: fix the defect, or say in the change why it cannot be fixed yet. See tools/ios-webkit-baseline.mjs for why this is a ratchet and not an on/off switch.",
-  "recorded": "2026-09-19, from the real CI output (GitHub Actions run 35420907914, WebKit pre-flight job, the commit that became main 6d5d004). The identical 19 signatures and the one unbounded vh were printed by runs 35410756274 and 35409357663 as well, so the list is stable run to run. 2026-12-17 (UX audit wave): the ten font<16 entries, a.res-url, Progress's btn.sm and the 75vh removed in the change that fixed them.",
+  "recorded": "2026-09-19, from the real CI output (GitHub Actions run 35420907914, WebKit pre-flight job, the commit that became main 6d5d004). The identical 19 signatures and the one unbounded vh were printed by runs 35410756274 and 35409357663 as well, so the list is stable run to run. 2026-12-17 (UX audit wave): the ten font<16 entries, a.res-url, Progress's btn.sm and the 75vh removed in the change that fixed them, plus the three iPad #/board rail links (41x48), which that change's nav-link sizing also cleared.",
   "unboundedVh": [],
   "defects": [
-    { "check": "tap<44", "signature": "button[type=button].nav-pin-btn", "seen": "every route, iPad only, 32x48" },
-    { "check": "tap<44", "signature": "a", "seen": "#/board, iPad only, 41x48" },
-    { "check": "tap<44", "signature": "a.active", "seen": "#/board, iPad only, 41x48" },
-    { "check": "tap<44", "signature": "a.nav-shell-only", "seen": "#/board, iPad only, 41x48" }
+    { "check": "tap<44", "signature": "button[type=button].nav-pin-btn", "seen": "every route, iPad only, 32x48" }
   ]
 }
