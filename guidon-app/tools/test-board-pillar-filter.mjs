@@ -290,6 +290,10 @@ await page2.waitForTimeout(900);
 // motion neutralizes even that), and getBoundingClientRect() below forces
 // a synchronous layout flush that always reflects the change immediately.
 await page2.evaluate(() => { const d = document.querySelector(".qf-disclosure"); if (d) d.open = true; });
+// Since the Dec 2026 UX audit (A3) the rows sit behind Board Drill's
+// "Filters & help" toggle under 600px, closed by default. Open it the way a
+// Soldier would, with the real button.
+{ const t = page2.locator(".drill-filters-toggle"); if (await t.isVisible() && (await t.getAttribute("aria-expanded")) === "false") await t.click(); }
 const phone = await page2.evaluate(() => {
   const bars = ["pillar", "category", "regulation"].map((l) => document.querySelector(`.search-filters[aria-label="Quick-filter by ${l}"]`));
   return {
