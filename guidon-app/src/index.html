@@ -4765,6 +4765,10 @@ html.reduce-transparency #demo-mode-badge { background: var(--panel-2); }
      and shrink to fit instead of scrolling, with no letter spacing so the
      longest labels (SECTIONS, SETTINGS) fit their share. */
   .nav > :is(button, a) { flex: 1 1 0; min-width: 0; padding-left: 2px; padding-right: 2px; letter-spacing: 0; }
+    /* A pinned route with a long name ("Creeds & Branch Identities") gets
+       the same equal slot: its label ends in an ellipsis instead of running
+       into its neighbours. The full name stays in aria-label and title. */
+    .nav > :is(button, a) .nav-lbl { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* Windows/Tauri desktop (and a plain desktop browser tab, if resized
      this narrow): no override at all - today's existing var(--radius-sm)
      IS the "squarer" baseline this doc's own §2 compares Android's fuller
@@ -42238,7 +42242,7 @@ window.G = window.G || {};
         if (location.hash === r.hash) { try { route(); } catch (err) {} }
         else location.hash = r.hash;
       },
-    }, [el("span.ico", { "aria-hidden": "true" }, [G.util.icon(roomsNeedShell ? "lock" : r.ico, 18)]), document.createTextNode(r.label)]);
+    }, [el("span.ico", { "aria-hidden": "true" }, [G.util.icon(roomsNeedShell ? "lock" : r.ico, 18)]), el("span.nav-lbl", {}, [document.createTextNode(r.label)])]);
   }
 
   // Tier 2 (intuitivism pass) - the plan's own words: "Only worth it if the
