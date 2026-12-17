@@ -5327,8 +5327,25 @@ html.reduce-motion .nav-drawer, html[data-motion="minimal"] .nav-drawer { transi
   html.board-drill-active #app { grid-template-columns: 96px 1fr; }
   html.board-drill-active .nav :is(button, a) { font-size: 0; padding-top: 10px; padding-bottom: 10px; }
   html.board-drill-active .nav .ico { font-size: 1.25rem; }
-  html.board-drill-active .nav-group-header { font-size: 0 !important; padding: 8px 4px 3px !important; }
-  html.board-drill-active .nav-group-header .ico { font-size: .7rem !important; }
+  /* UX audit 2026-12 A5: the group headers used to drop to font-size 0
+     here, leaving six bare ">" arrows with no names. They keep a small
+     label instead, the same .58rem the 96px compact rail (600-799px)
+     already fits. */
+  html.board-drill-active .nav-group-header { font-size: .58rem !important; padding: 8px 4px 3px !important; gap: 3px !important; }
+  html.board-drill-active .nav-group-header .ico { font-size: .62rem !important; }
+}
+/* UX audit 2026-12 A5: Board Drill's icon-only rail (800px up to 1499px,
+   outside the Fold5 split) gave every route icon a pin star beside it, so
+   the rail read as two columns of unlabelled symbols and the star squeezed
+   each link under a 44px tap width. The stars hide only while Board Drill
+   is open; every other route, and the 600-799px and Fold5 compact rails,
+   keep pinning exactly as before. */
+@media (min-width: 800px) {
+  html.board-drill-active:not(.device-fold-narrow) .nav .nav-pin-btn { display: none !important; }
+}
+/* From 1500px Board Drill's rail re-expands to the labelled one, stars and all. */
+@media (min-width: 1500px) {
+  html.board-drill-active:not(.device-fold-narrow) .nav .nav-pin-btn { display: flex !important; }
 }
 /* PC/desktop intuitivism pass, Tier 1(e): re-expand back to the normal
    labeled rail once genuinely wide - see the canonical breakpoint scale
