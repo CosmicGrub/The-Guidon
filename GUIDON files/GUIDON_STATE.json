@@ -64,8 +64,8 @@
     },
     "appVersion": {
       "constant": "window.GUIDON_APP_VERSION",
-      "value": "1.4.24",
-      "buildDate": "2026-08-14",
+      "value": "1.18.1",
+      "buildDate": "2026-11-22",
       "surfacedIn": "Settings -> About GUIDON panel",
       "note": "Both fields are build-time-injected by tools/build.mjs (v1.4.17, roadmap week 6) from package.json + new Date() at build time - no longer hand-maintained literals, so this snapshot value only needs to track package.json's version going forward, not be independently bumped."
     },

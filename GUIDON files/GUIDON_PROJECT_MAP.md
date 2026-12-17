@@ -3,7 +3,7 @@
 **One-page-ish orientation to the whole project: every document, every feature, and exactly how the app is wired together.**
 Read this first if you're new to the project. Read `GUIDON_MASTERFILE.md` for the full session-by-session *why*, and `ROADMAP.md` for what's next.
 
-**Current build:** `guidon-app/` v1.5.0 — built from `src/`, not a single hand-edited file any more.
+**Current build:** `guidon-app/` — the version is whatever `guidon-app/package.json` says (v1.18.1 as of December 2026; `ROADMAP.md`'s "Current version" line is lint-checked against it). Built from `src/`, not a single hand-edited file any more.
 `npm run build` produces `dist/guidon-standalone.html` (~14.9 MB, `file://` ready) and `web/` (~12.6 MB, installable).
 Also ships as a Windows `.exe`/`.msi` and an Android APK/AAB. See `GUIDON_DEPLOY.md`.
 

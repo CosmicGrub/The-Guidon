@@ -2,6 +2,11 @@
 
 All notable changes to GUIDON will be documented in this file. Format loosely follows [Keep a Changelog](http://keepachangelog.com/). This is the technical record for developers - the app itself shows a short, plain-language summary of each release to Soldiers directly (G.whatsNew, src/index.html), not this file.
 
+## Unreleased (on main, not yet in a release)
+
+- **In-app update detector** (PR #291): tap to check GitHub for a newer version. Held for v1.19.0 until the owner's Android signing key is available.
+- **Docs refresh** (December 2026 roadmap review): ROADMAP's "Current version" line now says v1.18.1 was released on 2026-11-22; section 3b (AFT score tables) is marked resolved, since PR #237 (v1.16.0) ships the official tables; a new section 3h lists every follow-up earlier releases logged but did not fix, checked against `main`; GUIDON_PROJECT_MAP.md and GUIDON_STATE.json no longer quote v1.5.0 and v1.4.24 as current.
+
 ## 2026-11-22 - v1.18.1: restore keeps device security switches, database-upgrade handlers, Study Room identity checks and join-error wording, and a content-correction pass on promotion, counseling and the first recommended scenario
 
 Released 2026-11-22. Two merged PRs of app and content work, #283 and #284, plus three Dependabot merges (#273, #278, #279). The Command/Legal package's verification stamp names v1.18.1.
