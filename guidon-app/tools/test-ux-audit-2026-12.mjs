@@ -42,6 +42,31 @@ try {
   dock && dock.sw <= dock.cw + 1 && !dock.attr && dock.lastRight <= dock.vw
     ? ok(`A1 dock fits (${dock.sw} <= ${dock.cw}), no edge fade, last button ends at ${dock.lastRight}px`)
     : bad("A1 dock: " + JSON.stringify(dock));
+  /* A1, long pinned names: pinning "Creeds & Branch Identities" and
+     "Cybersecurity & OPSEC" puts them in equal dock slots; their labels end in
+     an ellipsis inside their own slot instead of running into the next one
+     (Codex review on #299). Own context, so the pins don't leak into A2. */
+  {
+    const c2 = await browser.newContext({ viewport: { width: 344, height: 882 }, hasTouch: true, isMobile: true });
+    const p2 = await c2.newPage();
+    p2.on("pageerror", (e) => noise.push("pageerror(pins): " + e.message));
+    await pastOnboarding(p2, url);
+    await waitForRoute(p2, "#/home", { ready: "nav.nav .nav-more-btn" });
+    await p2.locator(".nav-more-btn").first().click();
+    await p2.waitForSelector(".nav-drawer-back.modaltrap-open .nav-drawer-head");
+    for (const h of ["#/creeds", "#/cyber-opsec"]) {
+      /* open the route's group in the sheet first (closed groups are hidden), then tap its star */
+      await p2.evaluate((hh) => { const body = document.querySelector(`.nav-drawer a[data-hash="${hh}"]`).closest(".nav-group-body"); if (body && !body.classList.contains("open")) body.previousElementSibling.click(); }, h);
+      await p2.locator(`.nav-drawer a[data-hash="${h}"]`).locator("xpath=ancestor::div[contains(@class,'nav-item-row')]").locator(".nav-pin-btn").click();
+      await until(p2, (hh) => !!document.querySelector(`nav.nav > a[data-hash="${hh}"]`), h);
+    }
+    const slots = await p2.evaluate(() => [...document.querySelectorAll("nav.nav > :is(a, button)")].map((a) => ({ name: a.getAttribute("aria-label"), sw: a.scrollWidth, cw: a.clientWidth })));
+    const long = slots.filter((x) => /Creeds|Cybersecurity/.test(x.name || ""));
+    long.length === 2 && slots.every((x) => x.sw <= x.cw + 1)
+      ? ok("A1 long pinned names (Creeds & Branch Identities, Cybersecurity & OPSEC) stay inside their dock slots")
+      : bad("A1 long pinned names overflow their dock slots: " + JSON.stringify(slots));
+    await c2.close();
+  }
 
   /* A2 */
   await page.locator(".nav-more-btn").first().click();
