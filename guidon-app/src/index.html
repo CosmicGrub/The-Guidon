@@ -15907,6 +15907,13 @@ window.G = window.G || {};
         values: heatValues,
         min: 0,
         cellH: 14,
+        // 47px cells so "Learning" and "Mastered" (about 45px of 10px text)
+        // sit side by side without touching, and a 129px gutter so the
+        // longest 20-character category label is not clipped on the left.
+        // The grid is 270px, inside the 272px panel on a Fold5 cover screen
+        // (344px). The 26px default made the three headers overlap.
+        cellW: 47,
+        rowLabelW: 129,
         ariaLabel: "Category mastery heatmap: " + heatCats.length + " categories by New, Learning, and Mastered card counts",
         valueFormat: (v, row, col) => {
           const c = heatCats.find((x) => x.cat === row);
