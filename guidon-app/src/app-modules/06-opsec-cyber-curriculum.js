@@ -126,7 +126,7 @@
       var group=el("div",{role:"group","aria-labelledby":"opsec-selfcheck-q"});
       var fbBox=el("div");
       item.choices.forEach(function(c,i){
-        var b=el("button.btn.sm.ghost",{type:"button",text:c,"aria-pressed":"false",style:"display:block;margin-top:6px;text-align:left"});
+        var b=el("button.btn.sm.ghost.sentence",{type:"button",text:c,"aria-pressed":"false",style:"display:block;margin-top:6px;text-align:left"});
         b.addEventListener("click",function(){
           if(answered) return; answered=true;
           var right=i===item.answer; if(right) score++; else missed.push(idx);
