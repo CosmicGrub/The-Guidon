@@ -15815,6 +15815,58 @@ window.G = window.G || {};
       }
     } catch (e) { /* unit deck readiness non-fatal */ }
 
+    // ── Board rehearsal (ROADMAP 3g "Later": Board Simulator history) ──
+    // How board rehearsal is going over time, next to the card mastery it
+    // complements: the Mock Board's own saved scores (board:mockHistory:v1,
+    // its last 20 boards) and the Board Simulator's finished runs
+    // (G.mockBoardSim.history(), board:sim:history:v1). Read-only - both
+    // tools stay the only writers of their own rows. Renders NOTHING until
+    // the Soldier has finished at least one Mock Board or one full run, so
+    // a Soldier who never rehearses sees no new DOM.
+    try {
+      const mockRaw = await db.getSetting("board:mockHistory:v1", []);
+      const mocks = (Array.isArray(mockRaw) ? mockRaw : []).filter((h) => h && typeof h.pct === "number" && isFinite(h.pct));
+      const runs = (G.mockBoardSim && typeof G.mockBoardSim.history === "function") ? await G.mockBoardSim.history() : [];
+      if (mocks.length || runs.length) {
+        const day = (ts) => new Date(Number(ts)).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+        const band = (p) => (p >= 85 ? "var(--green)" : p >= 60 ? "var(--cyan)" : "var(--amber)");
+        const rp = el("div.panel.readiness-board-rehearsal", { style: "margin-top:12px", "data-readiness-board-rehearsal": "1" });
+        rp.appendChild(el("div.eyebrow", { text: "Board rehearsal" }));
+        rp.appendChild(el("p.hint", { text: "Your practice boards, saved on this device. Scores are your own honest self-scores, not an official evaluation." }));
+        if (mocks.length) {
+          const last = mocks[mocks.length - 1];
+          const recent = mocks.slice(-5);
+          const avg = Math.round(recent.reduce((t, h) => t + h.pct, 0) / recent.length);
+          const best = Math.max.apply(null, mocks.map((h) => h.pct));
+          const row = el("div.readiness-rehearsal-row", { "data-rehearsal": "mock", style: "margin-bottom:10px" });
+          row.appendChild(el("div.stat", {}, [
+            el("span.k", { text: "Mock Board" }),
+            el("span.v", { style: "color:" + band(last.pct), text: "Last " + last.pct + "% on " + day(last.ts) }),
+          ]));
+          row.appendChild(el("div.bar" + (last.pct >= 85 ? ".green" : last.pct >= 60 ? ".cyan" : ""), {}, [el("span", { style: "transform:scaleX(" + (Math.max(0, Math.min(100, last.pct)) / 100) + ")" })]));
+          row.appendChild(el("p.hint", { style: "margin:4px 0 0", text: mocks.length + (mocks.length === 1 ? " board saved" : " boards saved") +
+            (recent.length > 1 ? " · average of the last " + recent.length + ": " + avg + "%" : "") + " · best " + best + "%" }));
+          rp.appendChild(row);
+        }
+        const runRow = el("div.readiness-rehearsal-row", { "data-rehearsal": "sim", style: "margin-bottom:10px" });
+        if (runs.length) {
+          const lastRun = runs[runs.length - 1];
+          runRow.appendChild(el("div.stat", {}, [
+            el("span.k", { text: "Board Simulator" }),
+            el("span.v", { text: runs.length + (runs.length === 1 ? " full run" : " full runs") + " · last on " + day(lastRun.completedAt) }),
+          ]));
+          if (typeof lastRun.mockPct === "number") runRow.appendChild(el("p.hint", { style: "margin:4px 0 0", text: "Mock Board score in that run: " + lastRun.mockPct + "%" }));
+          if (lastRun.next) runRow.appendChild(el("p", { style: "margin:6px 0 0", "data-rehearsal-next": "1" }, [el("strong", { text: "Rehearse next: " }), document.createTextNode(lastRun.next)]));
+        } else {
+          runRow.appendChild(el("div.stat", {}, [el("span.k", { text: "Board Simulator" }), el("span.v", { text: "no full run yet" })]));
+          runRow.appendChild(el("p.hint", { style: "margin:4px 0 0", text: "A full run is all three steps: report in, a Mock Board, and a leadership problem." }));
+        }
+        rp.appendChild(runRow);
+        rp.appendChild(el("button.btn.ghost.sm", { type: "button", text: "Open Board Simulator", "data-rehearsal-open": "1", onclick: () => { location.hash = "#/board-sim"; } }));
+        mount.appendChild(rp);
+      }
+    } catch (e) { /* board rehearsal rollup non-fatal */ }
+
     // ── All categories ─────────────────────────────────────────
     // Tier 4 roadmap: this used to be a single-column scrolling bar-list,
     // one row per category (93 real categories in the deck) with only one
@@ -31715,6 +31767,17 @@ window.G = window.G || {};
       if ("opened" in v && !isPlainObject(v.opened)) return false;
       return true;
     },
+    // Board Simulator finished runs (mock-board-simulator.js HISTORY_KEY),
+    // read by the Readiness tab's Board rehearsal panel: one object per run
+    // with a numeric completedAt, an optional numeric-or-null mockPct and a
+    // text note.
+    "board:sim:history:v1": function (v) {
+      return Array.isArray(v) && v.every(function (r) {
+        return isPlainObject(r) && typeof r.completedAt === "number" && isFinite(r.completedAt) &&
+          (!("mockPct" in r) || r.mockPct === null || typeof r.mockPct === "number") &&
+          (!("next" in r) || typeof r.next === "string");
+      });
+    },
     // ROADMAP 3g custom PT sessions (app-modules/pt-planner.js): a Soldier's
     // own "Build your own session" list, one row per saved session. Every
     // reader (both day-assignment pickers, the hard:recovery guard via
@@ -31883,6 +31946,7 @@ window.G = window.G || {};
     "guidon:profile:v1": "your profile",
     "settings": "your settings",
     "board:sim:v1": "Board Simulator progress and notes",
+    "board:sim:history:v1": "Board Simulator finished runs",
     "team:training:v1": "Team Training completion counts",
     "team:sessions:v1": "your saved Team Training sessions",
     "prt:plan:v1": "your PT plan",

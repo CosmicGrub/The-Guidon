@@ -13,6 +13,15 @@
   var util = G.util, el = util.el, db = G.db;
   var KEY = "board:sim:v1";
   var MOCK_HISTORY = "board:mockHistory:v1";
+  // One row per FINISHED run (all three steps done), oldest first, so the
+  // Readiness tab can show how rehearsal is going over time. "Start over"
+  // used to be the end of a run's story: the flags and notes were wiped and
+  // nothing said a full board had ever been rehearsed. Each row:
+  //   { startedAt, completedAt, mockPct (the Mock Board score saved during
+  //     this run, or null), next (the run's "rehearse next" note, trimmed) }
+  var HISTORY_KEY = "board:sim:history:v1";
+  var HISTORY_CAP = 50;
+  var NOTE_CAP = 280;
 
   // ---- The steps, as data ---------------------------------------------------
   // One row per practice step, so copy, completion flag and scenario choice
@@ -46,7 +55,7 @@
   function fresh() {
     return {
       version:1, reportingDone:false, knowledgeDone:false, judgmentDone:false,
-      mockHistoryCount:null, mockHistoryToken:null, startedAt:0, completedAt:0,
+      mockHistoryCount:null, mockHistoryToken:null, startedAt:0, completedAt:0, recordedAt:0,
       // Scenario steps that were opened and not yet closed: { stepId:{ id, at } }.
       opened:{},
       aarDraft:{ strong:"", improve:"", next:"" }
@@ -75,7 +84,39 @@
     } catch (e) { return fresh(); }
   }
   async function save(s) {
+    try { await syncHistory(s); } catch (e) { /* history is a nice-to-have; the run itself still saves */ }
     try { await db.setSetting(KEY, s); return true; } catch (e) { return false; }
+  }
+  async function runHistory() {
+    try {
+      var v = await db.getSetting(HISTORY_KEY, []);
+      return Array.isArray(v) ? v.filter(function (r) { return r && typeof r === "object" && isFinite(Number(r.completedAt)); }) : [];
+    } catch (e) { return []; }
+  }
+  function noteOf(s) {
+    return String((s.aarDraft && s.aarDraft.next) || "").trim().slice(0, NOTE_CAP);
+  }
+  // A finished run gets its history row the first time it is saved after
+  // completedAt is stamped (recordedAt marks that), and the row's note
+  // follows the "rehearse next" box while this run is still the current one.
+  async function syncHistory(s) {
+    if (!s || !s.completedAt) return;
+    var rows = await runHistory();
+    var note = noteOf(s);
+    if (s.recordedAt !== s.completedAt) {
+      var mock = (await mockHistory()).filter(function (h) { return h && Number(h.ts) >= Number(s.startedAt || 0) && h.pct != null; });
+      rows.push({ startedAt:Number(s.startedAt || 0), completedAt:Number(s.completedAt),
+        mockPct:mock.length ? Number(mock[mock.length - 1].pct) : null, next:note });
+      if (rows.length > HISTORY_CAP) rows = rows.slice(-HISTORY_CAP);
+      await db.setSetting(HISTORY_KEY, rows);
+      s.recordedAt = s.completedAt;
+      return;
+    }
+    for (var i = rows.length - 1; i >= 0; i--) {
+      if (Number(rows[i].completedAt) !== Number(s.completedAt)) continue;
+      if (rows[i].next !== note) { rows[i].next = note; await db.setSetting(HISTORY_KEY, rows); }
+      return;
+    }
   }
   async function mockHistory() {
     try { var v = await db.getSetting(MOCK_HISTORY, []); return Array.isArray(v) ? v : []; }
@@ -323,7 +364,7 @@
       // when there is something to lose.
       if (hasWork && G.modal && G.modal.confirm) {
         var go = await G.modal.confirm(
-          "This clears your progress and your after-action notes for this run. Your Mock Board history and scenario scores are kept.",
+          "This clears your progress and your after-action notes for this run. Your Mock Board history, scenario scores and the list of finished runs on the Readiness tab are kept.",
           { title:"Start over?", okText:"Start over", danger:true });
         if (!go) return;
       }
@@ -408,5 +449,5 @@
     }, 100);
   }
 
-  G.mockBoardSim = { render:render, KEY:KEY, STEPS:STEPS, _fresh:fresh, _reconcileKnowledge:reconcileKnowledge, _historyToken:historyToken, _pickScenario:pickScenario };
+  G.mockBoardSim = { render:render, KEY:KEY, HISTORY_KEY:HISTORY_KEY, history:runHistory, STEPS:STEPS, _fresh:fresh, _reconcileKnowledge:reconcileKnowledge, _historyToken:historyToken, _pickScenario:pickScenario };
 })();

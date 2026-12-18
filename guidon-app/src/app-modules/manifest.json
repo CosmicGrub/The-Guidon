@@ -485,9 +485,9 @@
       "kind": "feature",
       "headless": false,
       "requires": ["roadmap-bootstrap"],
-      "provides": ["G.mockBoardSim.render"],
+      "provides": ["G.mockBoardSim.render", "G.mockBoardSim.history"],
       "routes": ["#/board-sim"],
-      "storageKeys": ["board:sim:v1"],
+      "storageKeys": ["board:sim:v1", "board:sim:history:v1"],
       "optionalApis": [],
       "patches": [
         { "name": "G.store.scenario", "when": "call", "why": "G.engine.run only takes a scenario id and looks it up through the rank filter. For that one synchronous lookup the simulator lends the engine its scenario, then puts the real function back in a finally block. Goes away when G.engine.run accepts a scenario object (ROADMAP 3g H)." }
