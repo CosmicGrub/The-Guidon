@@ -322,6 +322,21 @@ a:hover { text-decoration: underline; }
   border: 1px solid var(--line-2); background: var(--panel-2); color: var(--text);
   transition: all .15s; }
 .btn:hover { border-color: var(--amber); color: var(--amber); }
+/* Flow audit 2026-12 (F1): sentence-length text is never set in capitals.
+   .btn and the global label rule set short controls and field captions in
+   uppercase mono, but some of them carry whole sentences: Quiz answer
+   options, Collective Decision questions and choices, checklist items
+   (BLC/ALC/SLC/MLC/records), the OPSEC self-check answers, Doctrine card
+   titles. Read at 344px on the Fold cover, a 3-line answer in capitals was
+   the slowest thing on the screen. tools/test-flow-audit-2026-12.mjs walks
+   those screens and fails on any long uppercase run. */
+.btn.quiz-opt, .btn.collective-choice, .btn.sentence, .collective-decision h3,
+input[type="checkbox"] + label, label.mini-row > .hint, label.sentence, div.ob-plan-cat, .doc-title {
+  text-transform: none; letter-spacing: normal; }
+.btn.quiz-opt, .btn.collective-choice, .btn.sentence, input[type="checkbox"] + label, label.sentence {
+  font-family: var(--font-body); }
+input[type="checkbox"] + label { font-size: max(.95rem, 14px); color: var(--text); }
+.btn.collective-choice { text-align: left; }
 .btn.primary { background: var(--amber); color: var(--btn-ink, #1a1206); border-color: var(--amber); font-weight: 600; }
 .btn.primary:hover { box-shadow: var(--glow-amber); filter: brightness(1.05); color: var(--btn-ink, #1a1206); }
 .btn.ghost { background: transparent; }
@@ -21378,7 +21393,7 @@ window.G = window.G || {};
 
       // ATP 5-19 CRM quick reference panel
       const crmPanel = el("div.panel", { style: "margin-top:14px" });
-      crmPanel.appendChild(el("label", { text: "ATP 5-19 Composite Risk Matrix (operational training reference)" }));
+      crmPanel.appendChild(el("label.sentence", { text: "ATP 5-19 Composite Risk Matrix (operational training reference)" }));
       crmPanel.appendChild(el("p.hint", { style:"margin-top:4px", text: "Use this for mission/training event risk management (separate from the DA 7278 physical security tool above). Probability × Severity = Risk Level. (ATP 5-19, 2014.)" }));
       // table-layout:fixed + explicit column widths + wrapping cell text - see
       // drawMatrix()'s note above for the root cause (same mechanism, same fix:
