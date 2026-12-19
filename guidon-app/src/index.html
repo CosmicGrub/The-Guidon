@@ -474,6 +474,19 @@ html.high-contrast nav.nav[data-scroll-y] { -webkit-mask-image: none; mask-image
   font-family: var(--font-head); text-transform: uppercase; letter-spacing:.06em; font-size: .75rem; cursor:pointer; border-right:1px solid var(--line-2);
   transition: background .15s, color .15s; }
 .segmented button:last-child { border-right: none; }
+/* UX audit 2026-12 A4: Board Drill's seven mode tabs ran off a phone screen
+   ("POI..." on the Fold5 cover) with only an edge fade to say the row
+   scrolled. Under 600px they wrap onto as many rows as they need instead,
+   every mode visible, the 1px gap drawn in the row's own border colour; a
+   short last row stretches, so no empty cell shows. */
+@media (max-width: 599px) {
+  .segmented.board-modes {
+    display: flex; flex-wrap: wrap;
+    gap: 1px; background: var(--line-2); overflow: visible;
+    -webkit-mask-image: none; mask-image: none;
+  }
+  .segmented.board-modes button { border-right: none; flex: 1 1 96px; min-width: 0; }
+}
 .segmented button.active { background: var(--amber); color:var(--btn-ink, #1a1206); }
 /* PC parity pass (2026-08-22): the un-selected buttons in this shared
    toggle component (9+ call sites: mode pickers, rank selectors, etc.)
@@ -4736,6 +4749,18 @@ html.reduce-transparency #demo-mode-badge { background: var(--panel-2); }
     backdrop-filter: blur(20px);
   }
   html[data-nav-flavor="ios"] .nav :is(button, a).active { background: transparent; }
+  /* UX audit 2026-12 A1: the dock's five buttons (Home, three pinned
+     slots, Sections) each kept a 60px floor and 10px side padding, so on
+     the Fold5 cover screen (344px) the row was a few pixels wider than the
+     screen: it scrolled, the "more" edge fade switched on, and the last
+     letters of SECTIONS faded out. The buttons now share the row equally
+     and shrink to fit instead of scrolling, with no letter spacing so the
+     longest labels (SECTIONS, SETTINGS) fit their share. */
+  .nav > :is(button, a) { flex: 1 1 0; min-width: 0; padding-left: 2px; padding-right: 2px; letter-spacing: 0; }
+    /* A pinned route with a long name ("Creeds & Branch Identities") gets
+       the same equal slot: its label ends in an ellipsis instead of running
+       into its neighbours. The full name stays in aria-label and title. */
+    .nav > :is(button, a) .nav-lbl { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* Windows/Tauri desktop (and a plain desktop browser tab, if resized
      this narrow): no override at all - today's existing var(--radius-sm)
      IS the "squarer" baseline this doc's own §2 compares Android's fuller
@@ -5029,6 +5054,15 @@ html.reduce-motion .nav-drawer, html[data-motion="minimal"] .nav-drawer { transi
 .nav-drawer :is(button, a).nav-demoted:hover, .nav-drawer :is(button, a).nav-demoted:focus-visible, .nav-drawer :is(button, a).nav-demoted.active { opacity: 1; }
 .nav-drawer :is(button, a).nav-shell-only { opacity: .45; cursor: not-allowed; } /* same treatment as .nav :is(button, a).nav-shell-only above */
 .nav-drawer :is(button, a).nav-shell-only:hover, .nav-drawer :is(button, a).nav-shell-only:focus-visible { opacity: .6; }
+/* UX audit 2026-12 A2: every group's body is a full-width grid row (so an
+   open body reads as a row under the tiles), but a CLOSED body still took
+   that row, so each tile after the first sat alone in the left column with
+   an empty cell beside it. Closed bodies now take no grid cell at all, and
+   Home (the one ungrouped link) spans the top row so the six group tiles
+   pair up 2 x 3. Inside the drawer only: the sidebar's own accordion keeps
+   its open/close transition. */
+.nav-drawer .nav-group-body:not(.open) { display: none; }
+.nav-drawer-body > :is(button, a)[data-hash] { grid-column: 1 / -1; }
 
 /* "Sections" button itself (renamed from "More" - nav overhaul Milestone
    1), in the <600px-portrait dock - same base .nav :is(button, a)
@@ -5293,8 +5327,25 @@ html.reduce-motion .nav-drawer, html[data-motion="minimal"] .nav-drawer { transi
   html.board-drill-active #app { grid-template-columns: 96px 1fr; }
   html.board-drill-active .nav :is(button, a) { font-size: 0; padding-top: 10px; padding-bottom: 10px; }
   html.board-drill-active .nav .ico { font-size: 1.25rem; }
-  html.board-drill-active .nav-group-header { font-size: 0 !important; padding: 8px 4px 3px !important; }
-  html.board-drill-active .nav-group-header .ico { font-size: .7rem !important; }
+  /* UX audit 2026-12 A5: the group headers used to drop to font-size 0
+     here, leaving six bare ">" arrows with no names. They keep a small
+     label instead, the same .58rem the 96px compact rail (600-799px)
+     already fits. */
+  html.board-drill-active .nav-group-header { font-size: .58rem !important; padding: 8px 4px 3px !important; gap: 3px !important; }
+  html.board-drill-active .nav-group-header .ico { font-size: .62rem !important; }
+}
+/* UX audit 2026-12 A5: Board Drill's icon-only rail (800px up to 1499px,
+   outside the Fold5 split) gave every route icon a pin star beside it, so
+   the rail read as two columns of unlabelled symbols and the star squeezed
+   each link under a 44px tap width. The stars hide only while Board Drill
+   is open; every other route, and the 600-799px and Fold5 compact rails,
+   keep pinning exactly as before. */
+@media (min-width: 800px) {
+  html.board-drill-active:not(.device-fold-narrow) .nav .nav-pin-btn { display: none !important; }
+}
+/* From 1500px Board Drill's rail re-expands to the labelled one, stars and all. */
+@media (min-width: 1500px) {
+  html.board-drill-active:not(.device-fold-narrow) .nav .nav-pin-btn { display: flex !important; }
 }
 /* PC/desktop intuitivism pass, Tier 1(e): re-expand back to the normal
    labeled rail once genuinely wide - see the canonical breakpoint scale
@@ -6421,7 +6472,25 @@ html[data-content-density="dense"] .readiness-val { font-size: 1.25rem; }
    with no visual indication). overflow-wrap:anywhere matches the same
    fix Share & Install's own address panel already applies to a
    comparable long-string case (word-break:break-all, line ~23694). */
-.res-url{font-size:12px;color:var(--text-dim);margin:2px 0;display:block;text-decoration:none;overflow-wrap:anywhere}
+.res-url{font-size:12px;color:var(--text-dim);margin:2px 0;display:flex;align-items:center;min-height:44px;text-decoration:none;overflow-wrap:anywhere} /* UX audit 2026-12 A7: was an 18px-tall line of text; now a 44px tap row */
+/* UX audit 2026-12 A8: Progress's weekly-target minus/plus were 30px wide */
+.btn.sm.wg-step{min-width:44px;min-height:44px}
+/* UX audit 2026-12 A6: checklist tick boxes (Records, BLC/ALC/SLC/MLC prep,
+   Self-test) were 18px on a touchscreen. The label already toggles the box
+   (for=); the box itself grows to 24px. */
+@media (pointer: coarse) {
+  input[type="checkbox"]:has(+ label[for]) { width: 24px; height: 24px; flex: 0 0 24px; }
+}
+/* iOS zooms the whole page when a form control under 16px takes focus
+   (AUDIT-2026-09 decision 19; tools/ios-webkit-baseline.json). Text-like
+   inputs, selects and textareas get at least 16px on touch screens and on
+   any screen up to 1023px wide - the same floor .ob-input already uses. */
+@media (pointer: coarse), (max-width: 1023px) {
+  /* :is() takes its most specific argument's weight (0,9,1) for all three,
+     so a single-class rule such as .wr-bullet-input (1rem, which is 15px at
+     the smaller text sizes) cannot pull a textarea or select back under. */
+  :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="image"]):not([type="hidden"]), select, textarea) { font-size: max(16px, 1em); }
+}
 a.res-url:hover{text-decoration:underline}
 .res-d{font-size:13px;color:var(--text-dim)}
 
@@ -15777,7 +15846,7 @@ window.G = window.G || {};
 
     // Search bar
     const searchBox = el("div.search-box");
-    const inp = el("input", { type: "search", placeholder: "Search concepts, terms, doctrine…", "aria-label": "Search definitions", style: "font-size:0.9rem" });
+    const inp = el("input", { type: "search", placeholder: "Search concepts, terms, doctrine…", "aria-label": "Search definitions", style: "font-size:max(0.9rem, 16px)" }); // 16px floor: iOS zooms the page on focus under 16px
     searchBox.appendChild(inp);
     mount.appendChild(searchBox);
 
@@ -17748,7 +17817,7 @@ window.G = window.G || {};
     },
     render(mount) {
       util.clear(mount);
-      const seg = el("div.segmented");
+      const seg = el("div.segmented.board-modes");
       // PC/desktop intuitivism pass: none of these six carried a title -
       // desktop hover-preview before committing to a click, same reasoning
       // navButton() already documents for the top-level sidebar one click
@@ -18761,9 +18830,9 @@ window.G = window.G || {};
       // Goal setter
       const settingRow = el("div", { style:"display:flex;align-items:center;gap:8px;margin-top:10px" });
       settingRow.appendChild(el("span", { text:"Weekly target:", style:"font-size:0.8rem;color:var(--text-dim)" }));
-      const dec = el("button.btn.sm.ghost", { type:"button", text:"−", "aria-label": "Decrease weekly target" });
+      const dec = el("button.btn.sm.ghost.wg-step", { type:"button", text:"−", "aria-label": "Decrease weekly target" });
       const countEl = el("span.wg-count", { text: String(target) });
-      const inc = el("button.btn.sm.ghost", { type:"button", text:"+", "aria-label": "Increase weekly target" });
+      const inc = el("button.btn.sm.ghost.wg-step", { type:"button", text:"+", "aria-label": "Increase weekly target" });
       async function saveTarget(nv) {
         goalData.target = nv;
         try { await G.db.setSetting(GOAL_KEY, goalData); } catch (e) { /* offline-safe */ }
@@ -40560,7 +40629,7 @@ window.G = window.G || {};
     // Search input
     const box = el("div.search-box");
     const inp = el("input", { type: "search", placeholder: "Search GUIDON…", autocomplete: "off",
-      "aria-label": "Global search", style: "font-size:1rem" });
+      "aria-label": "Global search", style: "font-size:max(1rem, 16px)" }); // 16px floor: iOS zooms the page on focus under 16px
     box.appendChild(inp);
     panel.appendChild(box);
 
@@ -42125,7 +42194,7 @@ window.G = window.G || {};
         if (location.hash === r.hash) { try { route(); } catch (err) {} }
         else location.hash = r.hash;
       },
-    }, [el("span.ico", { "aria-hidden": "true" }, [G.util.icon(roomsNeedShell ? "lock" : r.ico, 18)]), document.createTextNode(r.label)]);
+    }, [el("span.ico", { "aria-hidden": "true" }, [G.util.icon(roomsNeedShell ? "lock" : r.ico, 18)]), el("span.nav-lbl", {}, [document.createTextNode(r.label)])]);
   }
 
   // Tier 2 (intuitivism pass) - the plan's own words: "Only worth it if the
