@@ -173,10 +173,10 @@ JSON.stringify(rendered.colHeaders) === JSON.stringify(["New", "Learning", "Mast
 
 // Per-category, per-bucket value check: every rendered row's 3 values must
 // exactly match the independently re-derived catScores breakdown, keyed by
-// truncated row label (heatmapGrid slices row labels to 20 chars).
+// truncated row label (this caller passes rowLabelMax: 18).
 let mismatches = 0;
 derived.catScores.forEach((c, i) => {
-  const expectedLabel = c.cat.slice(0, 20);
+  const expectedLabel = c.cat.slice(0, 18);
   const gotLabel = rendered.rowLabels[i];
   const gotRow = rendered.rows[i] || [];
   const expectedRow = [c.newCt, c.learningCt, c.masteredCt];
