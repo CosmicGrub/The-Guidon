@@ -76,6 +76,13 @@ for (const p of profiles) {
   const s = await boot.openSession({ profile: { ...PERSONAL_PROFILE }, viewport: p.viewport, contextOptions: profileContext(p), noise: errors, noiseLevels: ["error"] });
   const page = s.page;
   page.on("pageerror", (e) => errors.push("pageerror: " + String(e && e.message).split("\n")[0]));
+  // The Library's one-time HEAD probe for a bundled PDF 404s when web/docs/ is
+  // not shipped (CI's build artifact leaves the ~120 MB of PDFs out on
+  // purpose), and Chromium logs that as a console error no app code can
+  // stop. Same allowance as test-library.mjs / test-csp.mjs: count the real
+  // /docs/*.pdf 404 responses and forgive exactly that many matching lines.
+  let docsProbe404 = 0;
+  page.on("response", (r) => { if (!r.ok() && /\/docs\/.*\.pdf$/i.test(new URL(r.url()).pathname)) docsProbe404++; });
   const cdp = await s.context.newCDPSession(page);
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: p.cpu });
 
@@ -112,6 +119,11 @@ for (const p of profiles) {
   check(routes.length >= 35, `${p.name}: swept ${routes.length} screens`, `${p.name}: only ${routes.length} screens in G.routes`);
   check(rows.every((r) => r.drawn), `${p.name}: every screen drew`, () => `${p.name}: screens that never drew: ${rows.filter((r) => !r.drawn).map((r) => r.hash).join(", ")}`);
   check(overflow.length === 0, `${p.name}: no screen scrolls sideways`, () => `${p.name}: sideways overflow on ${overflow.join("; ")}`);
+  for (let i = 0; i < docsProbe404; i++) {
+    const k = errors.findIndex((e) => /Failed to load resource: the server responded with a status of 404/.test(e));
+    if (k === -1) break;
+    errors.splice(k, 1);
+  }
   check(errors.length === 0, `${p.name}: no console or page errors`, () => `${p.name}: ${errors.length} error(s): ${errors.slice(0, 5).join(" | ")}`);
 
   const times = rows.map((r) => r.ms).sort((a, b) => a - b);
