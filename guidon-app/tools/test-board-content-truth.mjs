@@ -18,6 +18,8 @@
  *   TC 7-22.7 Figure 7 (the Creed), via seed card creed-4's line-by-line copy
  *   AR 735-5 (30 Apr 2026) paras 4-7c, 4-10, 6-1..6-5, 7-2, 7-3  [DA Form 7923; no DD Form 362]
  *   AR 710-4 (15 Apr 2026) chapter 3, paras 3-1..3-3  [CSDP]; AR 710-2 (1 Jul 2024) para 2-3
+ *   AR 710-4 (15 Apr 2026) paras 5-7, 9-10, 12-3, 14-20, 14-21, 15-1, 15-2, 16-15, 16-23, 16-24, E-37, table 1-1, glossary
+ *     [re-verified 2026-12-17 against ARN46195-AR_710-4-000-WEB-1.pdf: the six re-derived cards]
  *   AR 600-85 (4 Oct 2024) para 1-7  ["While not a part of ASAP, SUDCC ..."]
  *   AR 608-1 (26 May 2026) paras 1-1, 1-8  [retitled Soldier and Family Readiness]
  *   AR 930-4 (15 Apr 2026) para 1-18g
@@ -210,12 +212,20 @@ console.log("\nC40/U31/U28 - the bank teaches one answer, from the current editi
   moved.every((q) => q && /AR 710-4 \(15 Apr 2026\)/.test(q.source) && !/AR 710-2/.test(q.boardAnswer)) ? ok("prop-5 / prop-6 / prop-7 cite AR 710-4 (15 Apr 2026), not the 2008 AR 710-2's Table 2-2 and glossary") : bad("still on the 2008 AR 710-2: " + moved.filter((q) => !q || !/AR 710-4/.test(q.source)).map((q) => q && q.id).join(", "));
   const std = bank.filter((q) => /management level/i.test(allText(q)) && /95\s*[–-]\s*100%/.test(allText(q).replace(/superseded edition allowed 95% to 100%/g, "")));
   std.length === 0 ? ok("the inventory accuracy standard is taught as 98% to 100% (AR 710-4 Table 1-1), nowhere as the old 95-100%") : bad("cards still teaching a 95-100% management level: " + std.map((q) => q.id).join(", "));
-  /* A ratchet, not a finish line: the seed cards below still cite AR 710-2 for property-book rules and are NOT yet re-derived.
-     The list may only shrink. (92A cards cite the CURRENT AR 710-2 for supply support activity rules - that is correct.) */
-  const KNOWN_STALE_7102 = ["bq-prop-02", "bq-prop-03", "bq-prop-04", "prop-10", "phys-sec-004", "pat-6"];
+  /* (3c) The ratchet is closed (Dec 2026): the last six cards that cited the old AR 710-2 or DA Pam 710-2-1 for
+     property-book rules were re-derived from AR 710-4 (15 Apr 2026), which superseded both for unit-level property
+     accountability. No card outside 92A may cite AR 710-2 except the current 1 Jul 2024 edition. (92A cards cite the
+     CURRENT AR 710-2 for supply support activity rules - that is correct.) */
   const cites7102 = bank.filter((q) => /AR 710-2\b(?! \(1 Jul 2024\))/.test(q.source) && !/^92A/.test(q.category)).map((q) => q.id);
-  const fresh = cites7102.filter((id) => !KNOWN_STALE_7102.includes(id));
-  fresh.length === 0 ? ok(`no new card cites the old AR 710-2 for property accountability (${cites7102.length} known ones still to re-derive: ${cites7102.join(", ")})`) : bad("cards citing AR 710-2 that are not on the known list: " + fresh.join(", "));
+  cites7102.length === 0 ? ok("no card outside 92A cites the old AR 710-2 for property accountability") : bad("cards still citing the old AR 710-2: " + cites7102.join(", "));
+  const rederived = ["bq-prop-02", "bq-prop-03", "bq-prop-04", "prop-10", "phys-sec-004", "pat-6"].map((id) => bank.find((q) => q.id === id));
+  rederived.every((q) => q && /AR 710-4 \(15 Apr 2026\)/.test(q.source) && !/DA Pam 710-2-1|AR 710-2\b/.test(q.boardAnswer))
+    ? ok("bq-prop-02/03/04, prop-10, phys-sec-004 and pat-6 cite AR 710-4 (15 Apr 2026) and no longer quote AR 710-2 or DA Pam 710-2-1")
+    : bad("not yet on AR 710-4: " + rederived.filter((q) => !q || !/AR 710-4/.test(q.source) || /DA Pam 710-2-1|AR 710-2\b/.test(q.boardAnswer)).map((q) => q && q.id).join(", "));
+  /* The answers that used to be wrong, pinned: signing a hand receipt is responsibility, not accountability; a 4949 is never for a real gain or loss. */
+  const hr = bank.find((q) => q.id === "bq-prop-02"), aar = bank.find((q) => q.id === "bq-prop-04");
+  (hr && !/transfers accountability/i.test(hr.acceptableAnswer) && /retains accountability/.test(hr.boardAnswer)) ? ok("bq-prop-02: the signer takes responsibility; the APO keeps accountability") : bad("bq-prop-02 still says a hand receipt transfers accountability");
+  (aar && /no actual gain or loss/.test(aar.boardAnswer) && !/quantity typo/i.test(allText(aar))) ? ok("bq-prop-04: a DA Form 4949 is only for adjustments with no actual gain or loss") : bad("bq-prop-04 still teaches a 4949 for quantity errors");
 
   /* (4) No pack card restates a seed card: the twins are gone and their ids are not. */
   ["prog-acs-2", "prog-sudcc-1"].every((id) => !bank.find((q) => q.id === id)) ? ok("the two pack cards that restated acs-1 / sudcc-1 are gone") : bad("twin still in the bank");

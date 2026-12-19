@@ -1058,7 +1058,8 @@
   /* A closed connection, in a Soldier's words. `info` is what the transport knew ({code, opened}; the
      native connector and older transports pass nothing, which keeps the generic wording). The relay's
      close codes: 4000 host left, 4001 the seat was taken by another connection, 4003 stopped answering,
-     4004 room full, 4005 too many messages. A socket that never opened never reached the host: it is the
+     4004 room full, 4005 too many messages, 4006 this device claimed a seat that is still connected
+     without that seat's resume token (B8). A socket that never opened never reached the host: it is the
      wrong code, a host that is not there, or the wrong network. The relay cannot yet say "wrong code" or
      "version mismatch" before closing (that needs a reject frame ahead of 4004), so those are not split out here. */
   function closeWords(info, seated) {
@@ -1066,6 +1067,7 @@
     if (code === 4000) return { kind: "host-left", reason: "The host left the room." };
     if (code === 4004) return { kind: "network-lost", held: false, reason: "This room is full. Ask the host to free a seat, then join again." };
     if (code === 4001) return { kind: "network-lost", held: false, reason: "Another device took this seat. If that was not you, ask the host to remove it." };
+    if (code === 4006) return { kind: "network-lost", held: false, reason: "That seat is still connected on another device. If it is yours, wait a minute and join again." };
     if (code === 4005) return { kind: "network-lost", held: seated, reason: "Too many messages were sent at once, so the room closed the connection." };
     if (info && info.opened === false) return { kind: "network-lost", held: false, reason: "Could not reach the host. Check the room code and that you are on the same network or hotspot as the host." };
     return { kind: "network-lost", held: seated, reason: "The connection closed." };

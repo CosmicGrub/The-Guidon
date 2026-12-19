@@ -5,7 +5,7 @@
  * held for 60 s", whatever actually happened - a full room, a seat another device took, a host that was
  * never reached - and the promise of a held seat was made to a Soldier who never had one. The transport
  * now reports how the connection closed ({ code, opened }; the relay's own close codes 4000 host left,
- * 4001 seat taken, 4004 room full, 4005 too many messages) and the room panel turns that into words, and
+ * 4001 seat taken, 4004 room full, 4005 too many messages, 4006 seat held) and the room panel turns that into words, and
  * only says "your seat is held" when the Soldier was actually seated.
  *
  * Two pages in one Chromium, the fake transport at the room module's seam (tools/room-harness.mjs).
@@ -73,6 +73,7 @@ try {
   const cases = [
     { info: { code: 4004, opened: true }, kind: "network-lost", words: /room is full/i, label: "close 4004 -> the room is full" },
     { info: { code: 4001, opened: true }, kind: "network-lost", words: /another device took this seat/i, label: "close 4001 -> another device took the seat" },
+    { info: { code: 4006, opened: true }, kind: "network-lost", words: /still connected on another device/i, label: "close 4006 -> the seat is still connected elsewhere (B8)" },
     { info: { code: 0, opened: false }, kind: "network-lost", words: /could not reach the host/i, label: "the socket never opened -> the host was not reached" },
     { info: undefined, kind: "network-lost", words: /connection closed/i, label: "a transport that says nothing (the native connector) keeps the plain generic words" },
   ];
