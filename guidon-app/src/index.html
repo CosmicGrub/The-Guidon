@@ -10724,7 +10724,14 @@ window.G = window.G || {};
   function reportExit(sess) {
     if (sess._exitReported) return;
     sess._exitReported = true;
-    if (sess.onExit) sess.onExit({ completed: !!sess.finished, cancelled: !sess.finished, scenarioId: sess.sc.id });
+    const result = { completed: !!sess.finished, cancelled: !sess.finished, scenarioId: sess.sc.id };
+    // A finished collective lane also hands back the TEAM's result (the same
+    // numbers its AAR screen shows), so Team Training's leader results view
+    // can keep it without reading anyone's personal attempt log.
+    if (sess.mode === "collective" && sess.finished) {
+      result.team = { total: collectiveSum(sess.score), choices: sess.choices, score: Object.assign({}, sess.score) };
+    }
+    if (sess.onExit) sess.onExit(result);
   }
 
   // ---------- header + mode switch ----------
@@ -31771,6 +31778,19 @@ window.G = window.G || {};
     // read by the Readiness tab's Board rehearsal panel: one object per run
     // with a numeric completedAt, an optional numeric-or-null mockPct and a
     // text note.
+    // Team Training leader results (team-training.js RESULTS_KEY): one row
+    // per finished exercise run - an exercise id, a numeric time, and lanes
+    // carrying a scenario id and numeric team totals. The drawer reads every
+    // field off each lane, so each must really be there.
+    "team:results:v1": function (v) {
+      return Array.isArray(v) && v.every(function (r) {
+        return isPlainObject(r) && typeof r.id === "string" && typeof r.at === "number" && isFinite(r.at) &&
+          Array.isArray(r.lanes) && r.lanes.every(function (l) {
+            return isPlainObject(l) && typeof l.scenarioId === "string" && typeof l.total === "number" && typeof l.choices === "number" &&
+              (!("score" in l) || (isPlainObject(l.score) && Object.keys(l.score).every(function (k) { return typeof l.score[k] === "number"; })));
+          });
+      });
+    },
     "board:sim:history:v1": function (v) {
       return Array.isArray(v) && v.every(function (r) {
         return isPlainObject(r) && typeof r.completedAt === "number" && isFinite(r.completedAt) &&
@@ -31948,6 +31968,7 @@ window.G = window.G || {};
     "board:sim:v1": "Board Simulator progress and notes",
     "board:sim:history:v1": "Board Simulator finished runs",
     "team:training:v1": "Team Training completion counts",
+    "team:results:v1": "Team Training team results",
     "team:sessions:v1": "your saved Team Training sessions",
     "prt:plan:v1": "your PT plan",
     "pt:history:v1": "your completed PT sessions",

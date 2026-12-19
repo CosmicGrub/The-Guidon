@@ -599,7 +599,7 @@
       "requires": ["roadmap-bootstrap", "studygroup", "opsec-guard"],
       "provides": ["G.teamTraining.render", "G.teamTraining.handoff"],
       "routes": ["#/team"],
-      "storageKeys": ["team:training:v1", "team:sessions:v1"],
+      "storageKeys": ["team:training:v1", "team:sessions:v1", "team:results:v1"],
       "optionalApis": []
     },
     {

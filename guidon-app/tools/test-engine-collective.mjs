@@ -435,8 +435,8 @@ await until(page, () => !!document.querySelector("#ec-host .collective-decision"
   await click(/^Done$/);
   await click(/^Exit$/);
   const doneCalls = await calls();
-  check(doneCalls.length === 1 && J(doneCalls[0]) === J({ completed: true, cancelled: false, scenarioId: "qa-ec-exit-done" }),
-    "Done on the AAR reports { completed:true, cancelled:false }, and the header Exit that is still on that screen cannot send a second, different answer", () => "Done then Exit calls: " + J(doneCalls));
+  check(doneCalls.length === 1 && J(doneCalls[0]) === J({ completed: true, cancelled: false, scenarioId: "qa-ec-exit-done", team: { total: 1, choices: 1, score: { Leads: 1, Develops: 0, Achieves: 0, Character: 0, Presence: 0, Intellect: 0 } } }),
+    "Done on the AAR reports { completed:true, cancelled:false } with the team result its AAR showed, and the header Exit that is still on that screen cannot send a second, different answer", () => "Done then Exit calls: " + J(doneCalls));
 
   // the header Exit alone, on the AAR
   await launch({ via: "runCollective", fixture: ONE_WAY("qa-ec-exit-header") });
@@ -444,7 +444,7 @@ await until(page, () => !!document.querySelector("#ec-host .collective-decision"
   await waitAar();
   await click(/^Exit$/);
   const headerCalls = await calls();
-  check(headerCalls.length === 1 && J(headerCalls[0]) === J({ completed: true, cancelled: false, scenarioId: "qa-ec-exit-header" }),
+  check(headerCalls.length === 1 && J(headerCalls[0]) === J({ completed: true, cancelled: false, scenarioId: "qa-ec-exit-header", team: { total: 1, choices: 1, score: { Leads: 1, Develops: 0, Achieves: 0, Character: 0, Presence: 0, Intellect: 0 } } }),
     "the header Exit pressed on the finished AAR reports completed (the screen it is on IS the outcome), not cancelled", () => "AAR header Exit calls: " + J(headerCalls));
 
   // Replay: a fresh session with a fresh once-only guard
