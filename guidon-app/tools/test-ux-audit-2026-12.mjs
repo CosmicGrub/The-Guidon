@@ -6,9 +6,15 @@
  *       edge fade over SECTIONS
  *   A2  the Sections sheet: Home spans the top row and the six group tiles
  *       pair up two per row (a closed group body takes no grid cell)
+ *   A3  on a phone, Board Drill's help and filters fold behind one remembered
+ *       "Filters & help" toggle, so the first card is on the first screen;
+ *       from 600px up nothing folds
  *   A4  Board Drill's mode tabs wrap on a phone; every mode is on screen
  *   A6  a labelled checklist box is at least 24px on a touchscreen
  *   A7  a Resources link is a 44px row
+ *   A5  Board Drill's icon-only rail (800-1499px) shows no pin stars and
+ *       keeps its group names; the 600-799px compact rail keeps its stars,
+ *       since pinning there is covered by test-nav-pinned-favorites.mjs
  *   A8  Progress's weekly-target minus/plus are 44 x 44
  *   iOS text inputs, selects and textareas are at least 16px on a phone, so
  *       iOS does not zoom the page when one takes focus
@@ -98,6 +104,20 @@ try {
   const small = inputs.filter(([, px]) => px < 16);
   inputs.length && !small.length ? ok(`iOS ${inputs.length} form control(s) on Board Drill are all 16px or more`) : bad("iOS small controls: " + JSON.stringify(small.length ? small : inputs));
 
+  /* A3 */
+  const fold = await page.evaluate(() => { const t = document.querySelector(".drill-filters-toggle"); const card = document.querySelector(".qz-card"); const f = document.querySelector(".drill-filters"); return { expanded: t && t.getAttribute("aria-expanded"), shown: !!(t && t.offsetParent), cardTop: card && Math.round(card.getBoundingClientRect().top + scrollY), filtersShown: !!(f && f.offsetParent), vh: innerHeight }; });
+  fold.shown && fold.expanded === "false" && !fold.filtersShown && fold.cardTop < fold.vh
+    ? ok(`A3 filters & help folded by default; the first card starts at ${fold.cardTop}px, on the first ${fold.vh}px screen`)
+    : bad("A3 folded state: " + JSON.stringify(fold));
+  await page.locator(".drill-filters-toggle").click();
+  const opened = await until(page, () => { const f = document.querySelector(".drill-filters"); return !!(f && f.offsetParent) && document.querySelector(".drill-filters-toggle").getAttribute("aria-expanded") === "true"; });
+  opened ? ok("A3 the toggle opens the filters (aria-expanded true)") : bad("A3 toggle did not open the filters");
+  await waitForRoute(page, "#/board", { ready: ".drill-filters-toggle", fresh: true });
+  const kept = await until(page, () => { const f = document.querySelector(".drill-filters"); return !!(f && f.offsetParent); });
+  kept ? ok("A3 the open fold is remembered when Board Drill is opened again") : bad("A3 fold state was not remembered");
+  await page.locator(".drill-filters-toggle").click();
+  await until(page, () => document.querySelector(".drill-filters-toggle").getAttribute("aria-expanded") === "false");
+
   /* A6 */
   await go("#/records");
   const box = await page.evaluate(() => { const c = [...document.querySelectorAll("input[type=checkbox]")].find((x) => x.offsetParent && x.nextElementSibling && x.nextElementSibling.matches("label[for]")); const r = c && c.getBoundingClientRect(); return r && [Math.round(r.width), Math.round(r.height)]; });
@@ -115,6 +135,34 @@ try {
 
   noise.length === 0 ? ok("no page errors") : bad("page errors: " + noise.slice(0, 3).join(" | "));
   await ctx.close();
+
+  /* A3 (wide) + A5: compact rails */
+  const railCheck = async (vp, hash) => {
+    const c = await browser.newContext({ viewport: vp });
+    const p = await c.newPage();
+    p.on("pageerror", (e) => noise.push("pageerror: " + e.message));
+    await pastOnboarding(p, url);
+    await waitForRoute(p, hash, { ready: "nav.nav a[data-hash]" });
+    const r = await p.evaluate(() => ({
+      stars: [...document.querySelectorAll("nav.nav .nav-pin-btn")].filter((b) => b.offsetParent).length,
+      headerPx: Math.min(...[...document.querySelectorAll("nav.nav .nav-group-header")].map((h) => parseFloat(getComputedStyle(h).fontSize))),
+      toggle: !!(document.querySelector(".drill-filters-toggle") || {}).offsetParent,
+      filters: !!(document.querySelector(".drill-filters") || {}).offsetParent,
+    }));
+    await c.close();
+    return r;
+  };
+  const tab700 = await railCheck({ width: 700, height: 900 }, "#/home");
+  tab700.stars > 0 ? ok(`A5 the 700px compact rail keeps pinning (${tab700.stars} stars)`) : bad("A5 700px rail stars: " + JSON.stringify(tab700));
+  const board1280 = await railCheck({ width: 1280, height: 800 }, "#/board");
+  board1280.stars === 0 && board1280.headerPx > 0
+    ? ok(`A5 Board Drill's 1280px rail: no pin stars, group names kept (${board1280.headerPx}px)`)
+    : bad("A5 Board Drill 1280px rail: " + JSON.stringify(board1280));
+  !board1280.toggle && board1280.filters ? ok("A3 at 1280px there is no fold: filters always show") : bad("A3 wide: " + JSON.stringify(board1280));
+  const board1600 = await railCheck({ width: 1600, height: 900 }, "#/board");
+  board1600.stars > 0 ? ok(`A5 from 1500px Board Drill's labelled rail keeps its pin stars (${board1600.stars})`) : bad("A5 1600px rail lost its stars: " + JSON.stringify(board1600));
+  const home1280 = await railCheck({ width: 1280, height: 800 }, "#/home");
+  home1280.stars > 0 ? ok(`A5 the full labelled rail elsewhere keeps its pin stars (${home1280.stars})`) : bad("A5 1280px home rail: " + JSON.stringify(home1280));
 } catch (e) {
   bad("suite error: " + (e && e.stack ? e.stack.split("\n").slice(0, 3).join(" ") : String(e)));
 }

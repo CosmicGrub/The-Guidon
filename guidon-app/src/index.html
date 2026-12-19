@@ -487,6 +487,14 @@ html.high-contrast nav.nav[data-scroll-y] { -webkit-mask-image: none; mask-image
   }
   .segmented.board-modes button { border-right: none; flex: 1 1 96px; min-width: 0; }
 }
+/* UX audit 2026-12 A3: Board Drill's "Filters & help" fold (renderDrill).
+   Only under 600px: there the help paragraph and the filters hide while the
+   fold is closed; at 600px and up the toggle is hidden and both always show. */
+.drill-filters-toggle { display: none; }
+@media (max-width: 599px) {
+  .drill-filters-toggle { display: inline-flex; align-items: center; margin: 0 0 8px; }
+  .drill-help.fold-closed, .drill-filters.fold-closed { display: none; }
+}
 .segmented button.active { background: var(--amber); color:var(--btn-ink, #1a1206); }
 /* PC parity pass (2026-08-22): the un-selected buttons in this shared
    toggle component (9+ call sites: mode pickers, rank selectors, etc.)
@@ -11832,6 +11840,12 @@ window.G = window.G || {};
     diffSel.appendChild(el("option", { value: "All", text: "All levels" }));
     Object.keys(DIFF_LABELS).forEach((d) => diffSel.appendChild(el("option", { value: d, text: DIFF_LABELS[d] })));
 
+    /* UX audit 2026-12 A3: set below, once the "Filters & help" toggle exists;
+       build() calls it so the toggle's label can say when a filter is on. */
+    let refreshFiltersFold = () => {};
+    // Set when a deep link (Readiness, Needs Work, Rapid Fire) arrives with a
+    // category or pillar filter: the phone filters fold opens for that visit.
+    let deepLinkedFilter = false;
     const dueChip = el("button.due-chip", { text: "…", title: "Show only cards due for review today", type: "button", "aria-pressed": "false" });
     const leechChip = el("button.due-chip.leech-chip", { text: "…", title: "Show only cards missed 4+ times (leeches)", type: "button", "aria-pressed": "false" });
     const starChip = el("button.due-chip.star-chip", { gi: "star", giSize: 13, text: "My Bookmarks", title: "Show only cards you've starred — your personal deck", type: "button", "aria-pressed": "false" });
@@ -12015,6 +12029,7 @@ window.G = window.G || {};
     async function build() {
       const cat = catFilter || "All";
       const diff = diffSel.value || "All";
+      refreshFiltersFold();
       let pool = cat === "All" ? all : all.filter((q) => q.category === cat);
       // A unit deck is not levelled by GUIDON (its cards have no difficulty), so a study level never hides it - as with Rapid Fire's rank band.
       if (diff !== "All") pool = pool.filter((q) => q.unitDeck || G.board.normDifficulty(q.difficulty) === diff);
@@ -13001,7 +13016,7 @@ window.G = window.G || {};
 
     // honor pre-filter from Readiness tab
     if (G.board._filterCat) {
-      if (categories.includes(G.board._filterCat)) { catFilter = G.board._filterCat; }
+      if (categories.includes(G.board._filterCat)) { catFilter = G.board._filterCat; deepLinkedFilter = true; }
       G.board._filterCat = null;
     }
     // "Drill N Due Now" set this flag and re-rendered, but nothing ever
@@ -13436,7 +13451,7 @@ window.G = window.G || {};
     const pillarList = (G.board.PILLARS || []).filter((p) => pillarCounts[p]);
     let pillarFilter = "All";
     if (G.board._filterPillar) {
-      if (pillarList.includes(G.board._filterPillar)) pillarFilter = G.board._filterPillar;
+      if (pillarList.includes(G.board._filterPillar)) { pillarFilter = G.board._filterPillar; deepLinkedFilter = true; }
       G.board._filterPillar = null;
     }
     const pillarItems = pillarList.map((p) => [p, p + " (" + pillarCounts[p] + ")", "Only " + p + " cards"]);
@@ -13632,7 +13647,38 @@ window.G = window.G || {};
     const BOARD_HINT_KEY = "guidon:board-drill-hint-seen:v1";
     let boardHintSeen = false;
     boardHintSeen = G.db.local.get(BOARD_HINT_KEY) === "1";
-    mount.appendChild(el("p.hint", { text: boardHintSeen
+    /* UX audit 2026-12 A3: on a phone (under 600px) the first card sat more
+       than a full screen down, under this help paragraph, two chip rows, the
+       regulation disclosure and the level row. There, the help and every
+       filter now fold behind one "Filters & help" toggle, closed by default
+       and remembered; its label says when a filter is narrowing the deck, so
+       a folded filter is never a silent one. At 600px and up nothing
+       changes: the toggle is hidden and everything shows, as before. */
+    const FILTERS_FOLD_KEY = "guidon:board-drill-filters-open:v1";
+    // A deep link that set a filter opens the fold for this visit only (not
+    // saved), so the chip the Soldier was sent to is on screen, not hidden.
+    let filtersFoldOpen = deepLinkedFilter || G.db.local.get(FILTERS_FOLD_KEY) === "1";
+    const filtersFoldBody = el("div.drill-filters", { id: "drill-filters" });
+    const filtersFoldBtn = el("button.btn.ghost.sm.drill-filters-toggle", { type: "button", "aria-controls": "drill-filters" });
+    const drillHelp = el("p.hint.drill-help");
+    function applyFiltersFold() {
+      filtersFoldBtn.setAttribute("aria-expanded", String(filtersFoldOpen));
+      filtersFoldBody.classList.toggle("fold-closed", !filtersFoldOpen);
+      drillHelp.classList.toggle("fold-closed", !filtersFoldOpen);
+    }
+    refreshFiltersFold = () => {
+      const on = [catFilter !== "All", pillarFilter !== "All", regFilter !== "All", (diffSel.value || "All") !== "All", dueOnlyMode, leechOnlyMode, starOnlyMode].filter(Boolean).length;
+      filtersFoldBtn.textContent = (filtersFoldOpen ? "Hide filters & help" : "Filters & help") + (on ? " (" + on + " on)" : "");
+    };
+    filtersFoldBtn.addEventListener("click", () => {
+      filtersFoldOpen = !filtersFoldOpen;
+      G.db.local.set(FILTERS_FOLD_KEY, filtersFoldOpen ? "1" : "0");
+      applyFiltersFold();
+      refreshFiltersFold();
+    });
+    applyFiltersFold();
+    mount.appendChild(filtersFoldBtn);
+    drillHelp.textContent = (boardHintSeen
       // PC/desktop intuitivism pass: this used to drop the keyboard mention
       // entirely on repeat visits (kept only in the longer first-run copy
       // below) - restored, briefly, since it's the one line a returning
@@ -13644,7 +13690,8 @@ window.G = window.G || {};
       // keyboard needs first. Arriving from Home's Drill / Start taps already
       // lands with the card focused.
       ? clickVerb() + " a card to flip it, then grade yourself 1-4. On a keyboard, choose Skip to flashcard first; then Space flips the card and 1-4 grade it."
-      : clickVerb() + " a card to flip it. Grade yourself 1-4 — Needs Help, Somewhat, Know It, or Down Cold — and spaced repetition schedules your next review accordingly. On a keyboard, choose Skip to flashcard first; then Space flips the card and 1-4 grade it. Filter by study level: Beginner, Intermediate, or Expert (by-the-book verbatim). Star a card to add it to your personal bookmark deck." }));
+      : clickVerb() + " a card to flip it. Grade yourself 1-4 — Needs Help, Somewhat, Know It, or Down Cold — and spaced repetition schedules your next review accordingly. On a keyboard, choose Skip to flashcard first; then Space flips the card and 1-4 grade it. Filter by study level: Beginner, Intermediate, or Expert (by-the-book verbatim). Star a card to add it to your personal bookmark deck." );
+    mount.appendChild(drillHelp);
     if (!boardHintSeen) G.db.local.set(BOARD_HINT_KEY, "1");
     const drillDetail = el("div");
     // Visible feedback for the one-shot MOS deep link consumed above: unlike
@@ -13704,10 +13751,11 @@ window.G = window.G || {};
         ]));
       }
     }
-    drillDetail.appendChild(pillarChipBar);
-    drillDetail.appendChild(catChipBar);
-    drillDetail.appendChild(regDisclosure);
-    drillDetail.appendChild(el("div.mini-row", {}, [el("label", { text: "Level", style: "margin:0" }), diffSel, dueChip, leechChip, starChip, shuffleBtn]));
+    filtersFoldBody.appendChild(pillarChipBar);
+    filtersFoldBody.appendChild(catChipBar);
+    filtersFoldBody.appendChild(regDisclosure);
+    filtersFoldBody.appendChild(el("div.mini-row", {}, [el("label", { text: "Level", style: "margin:0" }), diffSel, dueChip, leechChip, starChip, shuffleBtn]));
+    drillDetail.appendChild(filtersFoldBody);
     drillDetail.appendChild(el("div", { style: "height:8px" }));
     drillDetail.appendChild(tally);
     drillDetail.appendChild(cardWrap);
