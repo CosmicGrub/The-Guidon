@@ -34,7 +34,11 @@
 //!   never a typed copy) except a v-mismatch hello, which reaches the page
 //!   so the page alone answers with the locked reject sentence; a socket
 //!   is bound to the `from` of its first frame, a later `from` is a spoof;
-//!   a new socket claiming a bound fingerprint replaces the old one (4001);
+//!   a new socket claiming a bound fingerprint replaces the old one (4001)
+//!   ONLY when its first frame is a hello whose `resume` equals the seat
+//!   token the page handed that fingerprint in its last `welcome`; any other
+//!   claim on a live seat is refused (4006 "seat held") and the old socket
+//!   keeps the seat (B8: a fingerprint is public, a token is not);
 //!   a `role=host` socket is refused (4002 - the page IS the host); a peer
 //!   whose URL names another room gets nothing (dropped no-host); the 9th
 //!   bound peer is refused (4004 "room full", SEAT_CAP = the hotspot cap);
@@ -875,12 +879,25 @@ pub struct Relay {
     pub cap: usize,
     pub conns: HashMap<u64, Conn>,
     pub stats: Stats,
+    /// B8: the seat token the page last handed each fingerprint in a
+    /// `welcome`. A socket may take over a live seat only by presenting it.
+    seat_tokens: HashMap<String, String>,
     next_id: u64,
+}
+
+/// Constant-time string equality for seat tokens (length leaks, content
+/// does not).
+fn token_eq(a: &str, b: &str) -> bool {
+    let (a, b) = (a.as_bytes(), b.as_bytes());
+    if a.len() != b.len() {
+        return false;
+    }
+    a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
 
 impl Relay {
     pub fn new(code: &str, cap: usize) -> Self {
-        Relay { code: code.to_string(), cap, conns: HashMap::new(), stats: Stats::default(), next_id: 1 }
+        Relay { code: code.to_string(), cap, conns: HashMap::new(), stats: Stats::default(), seat_tokens: HashMap::new(), next_id: 1 }
     }
     /// Registers a handshaken socket. A role=host socket is refused at once
     /// (4002): the page is the room's only host.
@@ -1092,6 +1109,21 @@ impl Relay {
         match bound {
             None => {
                 if let Some(prev) = self.find_bound(&url_room, &from, id) {
+                    // B8: the fingerprint is public (every frame and roster
+                    // shows it), so claiming it is not enough to take a live
+                    // seat's socket; only the seat token from the page's own
+                    // welcome is. A pending (never-welcomed) seat has no
+                    // token, so its socket is kept until it closes or misses
+                    // its pings.
+                    let resume = if t == "hello" { d.frame.get("body").and_then(|b| b.get("resume")).and_then(Value::as_str) } else { None };
+                    let holds = match (self.seat_tokens.get(&from), resume) {
+                        (Some(held), Some(r)) => token_eq(held, r),
+                        _ => false,
+                    };
+                    if !holds {
+                        self.close(id, 4006, "seat held", CLOSE_GRACE_MS);
+                        return self.drop_frame(id, "seat-claim");
+                    }
                     self.close(prev, 4001, "replaced", CLOSE_GRACE_MS);
                 } else if !role_host && url_room == self.code && self.bound_peers() >= self.cap {
                     self.close(id, 4004, "room full", CLOSE_GRACE_MS);
@@ -1133,6 +1165,13 @@ impl Relay {
             self.stats.dropped += 1;
             *self.stats.dropped_by.entry("unknown-to".into()).or_insert(0) += 1;
             return Err("unknown-to");
+        }
+        if let (Some(fp), Some("welcome")) = (to, frame.get("t").and_then(Value::as_str)) {
+            if fp != "*" {
+                if let Some(tok) = frame.get("body").and_then(|b| b.get("token")).and_then(Value::as_str) {
+                    self.seat_tokens.insert(fp.to_string(), tok.to_string());
+                }
+            }
         }
         let text = wire_encode(frame, to);
         let mut n = 0;
@@ -2126,6 +2165,10 @@ mod tests {
     fn frame(from: &str, t: &str, body: Value) -> Value {
         json!({ "v": schema::PROTOCOL_VERSION, "t": t, "room": ROOM, "seq": 0, "from": from, "body": body })
     }
+    /// The page's welcome to `_to`'s seat, carrying its seat token.
+    fn welcome(_to: &str, token: &str) -> Value {
+        frame("NODEHOST", "welcome", json!({ "seatNo": 1, "token": token, "snapshot": { "phase": "lobby", "mode": "relay", "seq": 1, "room": ROOM, "hostSeat": 1, "seats": [] } }))
+    }
     fn masked(op: u8, payload: &[u8]) -> Vec<u8> {
         let mask = [0x11u8, 0x22, 0x33, 0x44];
         let mut out = vec![0x80 | op, 0x80 | payload.len() as u8];
@@ -2570,8 +2613,10 @@ mod tests {
         let mut r = Relay::new(ROOM, 8);
         let (a, mut arx) = pair(&mut r, "127.0.0.1:1", ROOM, false);
         r.on_text(a, &wire_encode(&frame("PEERAAAA", "hello", json!({ "name": "A", "bankSig": "b" })), None));
+        assert_eq!(r.host_send(Some("PEERAAAA"), &welcome("PEERAAAA", "tok-a")), Ok(1));
+        drain(&mut arx);
         let (a2, _a2rx) = pair(&mut r, "127.0.0.1:3", ROOM, false);
-        assert!(matches!(r.on_text(a2, &wire_encode(&frame("PEERAAAA", "hello", json!({ "name": "A", "bankSig": "b" })), None)), Inbound::ToHost { .. }));
+        assert!(matches!(r.on_text(a2, &wire_encode(&frame("PEERAAAA", "hello", json!({ "name": "A", "bankSig": "b", "resume": "tok-a" })), None)), Inbound::ToHost { .. }));
         assert_eq!(drain(&mut arx), vec![Out::Close { code: 4001, reason: "replaced".into(), grace_ms: CLOSE_GRACE_MS }]);
         assert_eq!(r.on_text(a, &wire_encode(&frame("PEERAAAA", "ping", json!({ "n": 1 })), None)), Inbound::Dropped("closing"));
         let ping = frame("NODEHOST", "ping", json!({ "n": 7 }));
@@ -2583,6 +2628,58 @@ mod tests {
         let mut other = frame("PEERCCCC", "hello", json!({ "name": "C", "bankSig": "b" }));
         other["room"] = json!("ZULU-YANKEE-99");
         assert_eq!(r.on_text(c, &wire_encode(&other, None)), Inbound::Dropped("no-host"));
+    }
+
+    /// B8: a live seat's fingerprint is public, so claiming it must not take
+    /// the seat's socket. Only the token from the page's own welcome does.
+    #[test]
+    fn relay_refuses_a_seat_claim_without_its_token() {
+        let mut r = Relay::new(ROOM, 8);
+        let (a, mut arx) = pair(&mut r, "127.0.0.1:1", ROOM, false);
+        assert!(matches!(r.on_text(a, &wire_encode(&frame("PEERAAAA", "hello", json!({ "name": "A", "bankSig": "b" })), None)), Inbound::ToHost { .. }));
+        // pending (never welcomed): no token exists, so no claim succeeds
+        let (x0, mut x0rx) = pair(&mut r, "127.0.0.1:2", ROOM, false);
+        assert_eq!(r.on_text(x0, &wire_encode(&frame("PEERAAAA", "hello", json!({ "name": "A", "bankSig": "b" })), None)), Inbound::Dropped("seat-claim"));
+        assert_eq!(drain(&mut x0rx), vec![Out::Close { code: 4006, reason: "seat held".into(), grace_ms: CLOSE_GRACE_MS }]);
+        assert_eq!(r.host_send(Some("PEERAAAA"), &welcome("PEERAAAA", "tok-a")), Ok(1));
+        drain(&mut arx);
+        // seated: no resume, a wrong resume, and a non-hello first frame are all refused
+        for (i, f) in [
+            frame("PEERAAAA", "hello", json!({ "name": "A", "bankSig": "b" })),
+            frame("PEERAAAA", "hello", json!({ "name": "A", "bankSig": "b", "resume": "tok-b" })),
+            frame("PEERAAAA", "hello", json!({ "name": "A", "bankSig": "b", "resume": "tok-" })),
+            frame("PEERAAAA", "intent", json!({ "kind": "score", "value": 1 })),
+        ]
+        .iter()
+        .enumerate()
+        {
+            let (x, mut xrx) = pair(&mut r, &format!("127.0.0.1:{}", 10 + i), ROOM, false);
+            assert_eq!(r.on_text(x, &wire_encode(f, None)), Inbound::Dropped("seat-claim"), "claim {i}");
+            assert_eq!(drain(&mut xrx), vec![Out::Close { code: 4006, reason: "seat held".into(), grace_ms: CLOSE_GRACE_MS }], "claim {i}");
+            assert_eq!(r.on_text(x, &wire_encode(f, None)), Inbound::Dropped("closing"), "a refused claimant relays nothing more ({i})");
+        }
+        assert!(drain(&mut arx).is_empty(), "the seated socket was never closed");
+        let ping = frame("NODEHOST", "ping", json!({ "n": 3 }));
+        assert_eq!(r.host_send(Some("PEERAAAA"), &ping), Ok(1));
+        assert!(matches!(drain(&mut arx).as_slice(), [Out::Text(_)]), "page frames still reach the real seat");
+        assert_eq!(r.stats.dropped_by["seat-claim"], 5);
+        // a later welcome (a re-seat) replaces the token: the old one no longer works
+        assert_eq!(r.host_send(Some("PEERAAAA"), &welcome("PEERAAAA", "tok-a2")), Ok(1));
+        let (y, mut yrx) = pair(&mut r, "127.0.0.1:30", ROOM, false);
+        assert_eq!(r.on_text(y, &wire_encode(&frame("PEERAAAA", "hello", json!({ "name": "A", "bankSig": "b", "resume": "tok-a" })), None)), Inbound::Dropped("seat-claim"));
+        assert_eq!(drain(&mut yrx), vec![Out::Close { code: 4006, reason: "seat held".into(), grace_ms: CLOSE_GRACE_MS }]);
+        // once the seat's socket is gone, a new socket binds as before
+        r.close(a, 1000, "", 0);
+        let (z, _zrx) = pair(&mut r, "127.0.0.1:31", ROOM, false);
+        assert!(matches!(r.on_text(z, &wire_encode(&frame("PEERAAAA", "hello", json!({ "name": "A", "bankSig": "b" })), None)), Inbound::ToHost { .. }));
+    }
+
+    #[test]
+    fn token_eq_is_exact() {
+        assert!(token_eq("abc", "abc"));
+        assert!(!token_eq("abc", "abd"));
+        assert!(!token_eq("abc", "ab"));
+        assert!(!token_eq("", "a"));
     }
 
     #[test]
@@ -2600,9 +2697,10 @@ mod tests {
         assert_eq!(r.on_text(ninth, &wire_encode(&frame("NINTHNIN", "hello", json!({ "name": "9", "bankSig": "b" })), None)), Inbound::Dropped("full"));
         assert_eq!(drain(&mut nrx), vec![Out::Close { code: 4004, reason: "room full".into(), grace_ms: CLOSE_GRACE_MS }]);
         assert_eq!(r.bound_peers(), schema::SEAT_CAP);
-        // a bound peer reconnecting (replace) is not a 9th seat
+        // a bound peer reconnecting with its seat token (replace) is not a 9th seat
+        assert_eq!(r.host_send(Some("PEERAAAA"), &welcome("PEERAAAA", "tok-a")), Ok(1));
         let (again, _arx) = pair(&mut r, "127.0.0.1:100", ROOM, false);
-        assert!(matches!(r.on_text(again, &wire_encode(&frame("PEERAAAA", "hello", json!({ "name": "x", "bankSig": "b" })), None)), Inbound::ToHost { .. }));
+        assert!(matches!(r.on_text(again, &wire_encode(&frame("PEERAAAA", "hello", json!({ "name": "x", "bankSig": "b", "resume": "tok-a" })), None)), Inbound::ToHost { .. }));
         assert_eq!(r.bound_peers(), schema::SEAT_CAP);
     }
 
