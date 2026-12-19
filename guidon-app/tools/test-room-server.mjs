@@ -254,6 +254,60 @@ try {
     const h2 = await Promise.race([host2.closed, sleep(3000).then(() => null)]);
     h2 && h2.code === 4002 ? ok("(3) a second host socket for a live room is closed with 4002 \"" + h2.reason + "\"") : bad("(3) second host: " + JSON.stringify(h2));
 
+    /* ---------------- (3b) seat claims (B8) ----------------
+       A fingerprint is public (every frame and roster carries it), so a new
+       socket that merely CLAIMS a live seat's fingerprint must not take its
+       socket. Only a hello carrying the token from the host's own welcome
+       may; anything else is refused 4006 and the seat keeps its socket. */
+    {
+      const claim = async (frame) => {
+        const x = wsClient(S.wsUrl(wsBase, ROOM, "peer"));
+        await x.opened;
+        const before = host.inbox.length;
+        x.send(frame);
+        const c = await Promise.race([x.closed, sleep(3000).then(() => null)]);
+        await sleep(100);
+        return { c, reachedHost: host.inbox.slice(before).some((m) => m.decoded && m.decoded.frame.from === frame.from) };
+      };
+      const sc0 = srv.stats();
+      const cases = [
+        ["a seated fingerprint with no resume", mk(A, "hello", { name: "A", bankSig: "b" })],
+        ["a seated fingerprint with the wrong resume", mk(A, "hello", { name: "A", bankSig: "b", resume: "tok-x" })],
+        ["a seated fingerprint with a token prefix", mk(A, "hello", { name: "A", bankSig: "b", resume: "tok-" })],
+        ["a seated fingerprint opening with an intent", mk(A, "intent", { kind: "score", value: 1 })],
+        ["a pending (never welcomed) fingerprint", mk(B, "hello", { name: "B", bankSig: "b" })],
+      ];
+      for (const [label, frame] of cases) {
+        const r = await claim(frame);
+        r.c && r.c.code === 4006 && !r.reachedHost ? ok("(3b) " + label + " is refused 4006 \"" + r.c.reason + "\" and nothing reaches the host") : bad("(3b) " + label + ": " + JSON.stringify(r));
+      }
+      const sc1 = srv.stats();
+      const claims = ((sc1.droppedBy || {})["seat-claim"] || 0) - ((sc0.droppedBy || {})["seat-claim"] || 0);
+      claims === cases.length ? ok("(3b) each refused claim is counted as dropped seat-claim (" + claims + ")") : bad("(3b) seat-claim drops: " + claims);
+      const stillA = await Promise.race([pa.closed.then(() => false), sleep(200).then(() => true)]);
+      host.send(mk(HOST, "ping", { n: 31 }), A);
+      const aGets = await until(() => pa.inbox.some((m) => m.decoded && m.decoded.frame.t === "ping" && m.decoded.frame.body.n === 31) ? true : null, 3000);
+      stillA && aGets.hit ? ok("(3b) A's own socket survived every claim and still receives the host's frames") : bad("(3b) A after the claims: open " + stillA + ", got ping " + aGets.hit);
+      /* the real owner reconnecting with its token still takes the seat over */
+      const D = "PEERDDDD";
+      const pd = wsClient(S.wsUrl(wsBase, ROOM, "peer"));
+      await pd.opened;
+      pd.send(mk(D, "hello", { name: "D", bankSig: "b" }));
+      await until(() => host.inbox.some((m) => m.decoded && m.decoded.frame.t === "hello" && m.decoded.frame.from === D) ? true : null);
+      host.send(mk(HOST, "welcome", { seatNo: 4, token: "tok-d", snapshot: snap }), D);
+      await until(() => pd.inbox.some((m) => m.decoded && m.decoded.frame.t === "welcome") ? true : null);
+      const pd2 = wsClient(S.wsUrl(wsBase, ROOM, "peer"));
+      await pd2.opened;
+      const hb = host.inbox.length;
+      pd2.send(mk(D, "hello", { name: "D", bankSig: "b", resume: "tok-d" }));
+      const old = await Promise.race([pd.closed, sleep(3000).then(() => null)]);
+      const fwd = await until(() => host.inbox.slice(hb).some((m) => m.decoded && m.decoded.frame.from === D && m.decoded.frame.body.resume === "tok-d") ? true : null, 3000);
+      old && old.code === 4001 && fwd.hit ? ok("(3b) a hello carrying the seat's own token replaces the old socket (4001 \"" + old.reason + "\") and reaches the host") : bad("(3b) resume takeover: old " + JSON.stringify(old) + ", forwarded " + fwd.hit);
+      host.send(mk(HOST, "ping", { n: 32 }), D);
+      const dGets = await until(() => pd2.inbox.some((m) => m.decoded && m.decoded.frame.t === "ping" && m.decoded.frame.body.n === 32) ? true : null, 3000);
+      dGets.hit ? ok("(3b) host frames to that seat now go to the new socket") : bad("(3b) the resumed socket got no host frame");
+    }
+
     /* ---------------- (4) close ---------------- */
     pa.ws.close(1000, "bye");
     const paClosed = await pa.closed;

@@ -372,7 +372,10 @@ await section("4. a date and a place that only add up on one line are stopped - 
   check(await until(P1, () => !!document.querySelector('.sg-offer[data-offer-oid="COMB3333"][data-offer-status="ready"]')), "the same words on a weekday line (no date) are not stopped");
   await clickWhenStable(P1, ".sg-offer-dismiss");
   // A title that is itself date + place + activity (already one string).
-  await inject({ oid: "COMB4444", kind: "team-session", ver: 1, title: "2026-12-01 convoy at Range 9", data: { steps: ["aar-huddle"] } });
+  /* The guard blocks a FUTURE date + activity + place. This used to be the
+     literal "2026-12-01", which stopped being in the future on that day and
+     turned the check red on every branch; it is now always 14 days out. */
+  await inject({ oid: "COMB4444", kind: "team-session", ver: 1, title: dayISO(14) + " convoy at Range 9", data: { steps: ["aar-huddle"] } });
   check(await until(P1, () => !!document.querySelector('.sg-offer[data-offer-oid="COMB4444"][data-offer-status="blocked"]')), "a Team Training title that is a date, an activity and a place is blocked too");
   await clickWhenStable(P1, ".sg-offer-dismiss");
 
@@ -419,7 +422,7 @@ await section("4. a date and a place that only add up on one line are stopped - 
     return r;
   });
   check(!flaggedTogether.ok && /session name and exercise list look like they hold a future date and place for a unit activity/.test(flaggedTogether.message) && /nothing was sent/.test(flaggedTogether.message), "when the two only add up together, the share is refused in plain words: \"" + flaggedTogether.message + "\"", () => JSON.stringify(flaggedTogether));
-  const realName = await H.evaluate(async () => G.teamTraining.handoffBuild("2026-12-01 convoy at Range 9", ["aar-huddle"]));
+  const realName = await H.evaluate(async (name) => G.teamTraining.handoffBuild(name, ["aar-huddle"]), dayISO(14) + " convoy at Range 9");
   check(!realName.ok && /nothing was sent/.test(realName.message), "and a session name that is a date, an activity and a place is refused by the real check");
 });
 
