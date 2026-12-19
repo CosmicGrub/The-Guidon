@@ -183,6 +183,27 @@ fn macos_overlay_parses_and_pins_targets_min_version_and_identity() {
 }
 
 #[test]
+fn linux_overlay_parses_and_pins_appimage_deb_rpm() {
+    // The Linux fork (2026-12-19). tauri-cli merges tauri.linux.conf.json
+    // over tauri.conf.json when it builds on Linux, exactly as it does the
+    // macOS overlay above, so the Windows targets stay untouched.
+    let text = read("tauri.linux.conf.json");
+    let v: Value = serde_json::from_str(&text).expect("tauri.linux.conf.json is valid JSON");
+    let keys: Vec<&String> = v.as_object().expect("object").keys().collect();
+    assert_eq!(keys, vec!["bundle"], "the overlay carries only a bundle block");
+    assert_eq!(v["bundle"]["targets"], json!(["appimage", "deb", "rpm"]));
+
+    let bundle: tauri::utils::config::BundleConfig =
+        serde_json::from_value(v["bundle"].clone()).expect("bundle block parses as BundleConfig");
+    assert_eq!(serde_json::to_value(&bundle.targets).unwrap(), json!(["appimage", "deb", "rpm"]));
+    let deb = bundle.linux.deb.depends.clone().unwrap_or_default();
+    assert!(deb.iter().any(|d| d.starts_with("libwebkit2gtk-4.1")), "the .deb names the WebKitGTK 4.1 runtime it needs: {deb:?}");
+    let rpm = bundle.linux.rpm.depends.clone().unwrap_or_default();
+    assert!(rpm.iter().any(|d| d.starts_with("webkit2gtk4.1")), "the .rpm names the WebKitGTK 4.1 runtime it needs: {rpm:?}");
+    assert_eq!(text.matches('\r').count(), 0, "tauri.linux.conf.json must be LF-only");
+}
+
+#[test]
 fn tauri_conf_is_byte_identical_to_head_apart_from_the_desktop_plan_keys() {
     let out = Command::new("git")
         .args(["show", "HEAD:./tauri.conf.json"])

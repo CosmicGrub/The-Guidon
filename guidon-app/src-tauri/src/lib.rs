@@ -31,3 +31,18 @@
 pub mod room;
 pub mod room_schema_gen;
 pub mod room_tls;
+
+/// The origin the bundled page is served from, which is also the origin an
+/// IPC call from that page carries. Tauri 2 uses `http://tauri.localhost`
+/// on Windows (WebView2) and `tauri://localhost` on Linux (WebKitGTK) and
+/// macOS (WKWebView). The mock-runtime tests build their invoke requests
+/// from this so they exercise the same "local page" path on every desktop
+/// OS; a hard-coded Windows origin made Tauri treat the call as coming from
+/// a remote page on Linux and refuse it before the command ran.
+pub fn app_origin() -> &'static str {
+    if cfg!(windows) {
+        "http://tauri.localhost"
+    } else {
+        "tauri://localhost"
+    }
+}

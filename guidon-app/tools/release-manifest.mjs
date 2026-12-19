@@ -68,7 +68,17 @@ export const ALIASES = {
  */
 export const OPTIONAL_ALIASES = {
   macos: "GUIDON-macos-universal.dmg",
+  // The Linux fork (2026-12-19): release-linux.yml, its own lane on its own
+  // clock exactly like the Mac one, so optional for the same reason.
+  linux: "GUIDON-linux-x86_64.AppImage",
 };
+
+/**
+ * The last release that shipped with no Linux build at all. Linux files are
+ * optional either way; this only keeps the Downloads section of releases
+ * that predate the Linux fork from promising a Linux file they never had.
+ */
+export const LINUX_AFTER = "1.18.1";
 
 /**
  * The last release that shipped WITHOUT the handheld's deck list
@@ -124,6 +134,12 @@ export function expectedAssets(version) {
     { name: `GUIDON-${v}-macos-universal.dmg`, group: "macos", required: false },
     { name: OPTIONAL_ALIASES.macos, group: "macos", alias: true, required: false },
     { name: `GUIDON-${v}-ios-simulator.zip`, group: "ios-simulator", required: false },
+    ...(isNewerVersion(v, LINUX_AFTER) ? [
+      { name: `GUIDON-${v}-linux-x86_64.AppImage`, group: "linux", required: false },
+      { name: OPTIONAL_ALIASES.linux, group: "linux", alias: true, required: false },
+      { name: `GUIDON-${v}-linux-amd64.deb`, group: "linux", required: false },
+      { name: `GUIDON-${v}-linux-x86_64.rpm`, group: "linux", required: false },
+    ] : []),
   ];
 }
 
@@ -179,10 +195,26 @@ export function renderDownloads({ version, tag, repo, present }) {
 
   rows.push(["iPhone or iPad", `[Open GUIDON in Safari](${hosted})`, "Nothing to download. Open the link in Safari, tap Share, then Add to Home Screen."]);
 
-  if (have.has(`GUIDON-${v}-macos-universal.dmg`)) {
+  const hasMac = have.has(`GUIDON-${v}-macos-universal.dmg`);
+  const hasLinux = have.has(`GUIDON-${v}-linux-x86_64.AppImage`);
+  if (hasMac) {
     rows.push(["Mac", link(`GUIDON-${v}-macos-universal.dmg`), "Open it and drag GUIDON into Applications. Your Mac may ask you to confirm before it opens an app that did not come from the App Store."]);
-  } else {
+  }
+  if (hasLinux) {
+    rows.push(["Linux computer", link(`GUIDON-${v}-linux-x86_64.AppImage`), "Works on almost any Linux. Save it, mark it as allowed to run (right-click, Properties, Permissions, or chmod +x in a terminal), then double-click it."]);
+    if (have.has(`GUIDON-${v}-linux-amd64.deb`)) {
+      rows.push(["Ubuntu, Debian, Mint", link(`GUIDON-${v}-linux-amd64.deb`), "The same app as a package that installs into your app menu and updates in place. Open it with your software installer."]);
+    }
+    if (have.has(`GUIDON-${v}-linux-x86_64.rpm`)) {
+      rows.push(["Fedora, openSUSE", link(`GUIDON-${v}-linux-x86_64.rpm`), "The same app as a package for RPM-based systems. Open it with your software installer."]);
+    }
+  }
+  if (!hasMac && !hasLinux) {
     rows.push(["Mac or Linux", `[Open GUIDON in your browser](${hosted})`, "There is no separate download for these yet. The link works fully in any browser."]);
+  } else if (!hasMac) {
+    rows.push(["Mac", `[Open GUIDON in your browser](${hosted})`, "There is no separate Mac download in this release. The link works fully in any browser."]);
+  } else if (!hasLinux) {
+    rows.push(["Linux", `[Open GUIDON in your browser](${hosted})`, "There is no separate Linux download in this release. The link works fully in any browser."]);
   }
 
   if (have.has(`GUIDON-${v}-standalone.html`)) {

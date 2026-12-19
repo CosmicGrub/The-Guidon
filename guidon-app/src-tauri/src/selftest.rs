@@ -425,7 +425,7 @@ mod tests {
             error: CallbackFn(1),
             // The bundled origin on Windows; app commands from it need no
             // capability (rule 8).
-            url: "http://tauri.localhost".parse().unwrap(),
+            url: guidon::app_origin().parse().unwrap(),
             body: InvokeBody::Json(body),
             headers: Default::default(),
             invoke_key: INVOKE_KEY.to_string(),

@@ -30895,6 +30895,17 @@ window.G = window.G || {};
     // tools/lint-release-state.mjs (f) reads it, and tools/test-share-mac-first-open.mjs
     // drives the page in both settings.
     const MAC_DIRECT_LINK = true;
+    // Linux (added 2026-12-19 with the Linux fork): the same switch, for the
+    // same reason. release-linux.yml uploads the AppImage a second time as
+    // GUIDON-linux-x86_64.AppImage, but that name is OPTIONAL for a release,
+    // so a direct link is a 404 until the Latest release carries it. Off
+    // until the owner has seen one that does (docs/release-runbook.md,
+    // "Turning on the direct Linux download"). One literal line -
+    // tools/lint-release-state.mjs (f) reads it.
+    const LINUX_DIRECT_LINK = false;
+    // A Linux desktop. Android also says "Linux" but onAndroid claims it
+    // first; Chrome OS says "CrOS" and is left on the generic branch.
+    const onLinux = onDesktop && /Linux|X11/.test(navigator.userAgent || "") && !/Android|CrOS/.test(navigator.userAgent || "");
 
     // ── "Get the app for this device" ──────────────────────────────────────
     // Added for the QR-code distribution path (2026-09-08): a Soldier who
@@ -30963,6 +30974,26 @@ window.G = window.G || {};
           rec.appendChild(el("p.hint", { style: "margin-top:8px", text:
             "Some GUIDON releases include a Mac version — a file ending in .dmg — and some don't. If you download one, your Mac will refuse to open it the first time. That's expected; the “Mac” steps below show the safe way through." }));
         }
+      } else if (onLinux) {
+        rec.appendChild(el("p", { text:
+          "You're on Linux. This page is the full GUIDON app in any browser here, and keeps working with no signal once it has loaded. There is also a Linux desktop app: one AppImage file that runs on almost any Linux, plus .deb (Ubuntu, Debian, Mint) and .rpm (Fedora, openSUSE) packages." }));
+        if (LINUX_DIRECT_LINK) {
+          rec.appendChild(el("a.btn.primary", {
+            href: dl("GUIDON-linux-x86_64.AppImage"), target: "_blank", rel: "noopener",
+            text: "⭳ Download for Linux (.AppImage)", style: "text-decoration:none;display:inline-block",
+          }));
+          rec.appendChild(el("a.btn.sm.ghost", {
+            href: RELEASES_ALL, target: "_blank", rel: "noopener",
+            text: ".deb, .rpm and all releases", style: "text-decoration:none;display:inline-block;margin-left:8px",
+          }));
+        } else {
+          rec.appendChild(el("a.btn", {
+            href: RELEASES_ALL, target: "_blank", rel: "noopener",
+            text: "Get the Linux app (releases page)", style: "text-decoration:none;display:inline-block",
+          }));
+        }
+        rec.appendChild(el("p.hint", { style: "margin-top:8px", text:
+          "After downloading the AppImage, allow it to run (right-click it, Properties, Permissions, “Allow executing file as program”, or chmod +x in a terminal), then double-click it. If a release has no Linux files yet, use this page in your browser." }));
       } else {
         rec.appendChild(el("p", { text: "You're on a computer. The full Windows desktop app is a direct download:" }));
         rec.appendChild(el("a.btn.primary", {
@@ -30970,7 +31001,7 @@ window.G = window.G || {};
           text: "⭳ Download for Windows (.exe)", style: "text-decoration:none;display:inline-block",
         }));
         rec.appendChild(el("p.hint", { style: "margin-top:8px", text:
-          "Linux doesn't have its own download yet — this hosted page works fully in any browser there, and can still be installed for an app-like window (see “What hosting does and does not change” below). On a Mac, see the “Mac” steps below." }));
+          "On Linux, open this page there for the Linux app. On a Mac, see the “Mac” steps below." }));
       }
       mount.appendChild(rec);
 

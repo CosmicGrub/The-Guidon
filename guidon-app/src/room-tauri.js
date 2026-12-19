@@ -45,7 +45,7 @@
   window.G = window.G || {};
   var G = window.G;
 
-  var UNREACHABLE_TEXT = "This computer's room port did not answer its own probe - a per-user install cannot open the Windows firewall. Host from a phone instead: a phone's hotspot reaches every device in the room without the firewall in the way.";
+  var UNREACHABLE_TEXT = "This computer's room port did not answer its own probe - a per-user install cannot open the computer's firewall (Windows Defender Firewall, or ufw/firewalld on Linux). Allow the port there, or host from a phone instead: a phone's hotspot reaches every device in the room without the firewall in the way.";
   var rt = { attached: false, info: null, room: null, lastError: "", notice: "", handler: null, onclose: null, peers: { open: 0, close: 0 }, frames: 0, sends: 0, sendErrors: 0 };
 
   function schema() { return G.roomSchema; }

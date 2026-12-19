@@ -158,7 +158,7 @@ function runStep(script, { box, env = {}, cwd }) {
 try {
   if (!BASH) bad("no bash found to execute the workflows' own step scripts (set GUIDON_BASH to a bash executable)");
 
-  const cut = wf("release-cut.yml"), assets = wf("release-assets.yml"), apple = wf("release-apple.yml"), pages = wf("pages.yml"), ci = wf("ci.yml");
+  const cut = wf("release-cut.yml"), assets = wf("release-assets.yml"), apple = wf("release-apple.yml"), linuxWf = wf("release-linux.yml"), pages = wf("pages.yml"), ci = wf("ci.yml");
 
   /* ===================================================================
      1. The in-app install buttons keep working (version-less file names)
@@ -176,7 +176,8 @@ try {
     check(a.required === true, `${a.name} is REQUIRED for a release to count as complete`);
   }
   for (const a of expectedAssets("9.9.9").filter((x) => optionalNames.has(x.name))) {
-    check(a.required === false && a.alias === true && a.group === "macos", `${a.name} (the Mac fixed name) is an OPTIONAL alias - the Mac lane can never hold a release out of Latest`);
+    const lane = a.group === "linux" ? "Linux" : "Mac";
+    check(a.required === false && a.alias === true && (a.group === "macos" || a.group === "linux"), `${a.name} (the ${lane} fixed name) is an OPTIONAL alias - the ${lane} lane can never hold a release out of Latest`);
   }
 
   const androidSteps = stepsOf(jobBlock(assets, "android"));
@@ -451,7 +452,8 @@ try {
     "release-cut.yml dispatches release-assets.yml (with the real tag) after creating the release, not before",
     "release-cut.yml does not dispatch release-assets.yml after tagging - a repeat of the v1.15.0/.3/.4 zero-assets bug");
   check(/gh workflow run release-apple\.yml[^\n]*--ref main/.test(cut), "release-cut.yml also dispatches release-apple.yml");
-  for (const [name, text] of [["release-assets.yml", assets], ["release-apple.yml", apple]]) {
+  check(/gh workflow run release-linux\.yml[^\n]*--ref main/.test(cut), "release-cut.yml also dispatches release-linux.yml");
+  for (const [name, text] of [["release-assets.yml", assets], ["release-apple.yml", apple], ["release-linux.yml", linuxWf]]) {
     const resolve = stepsOf(jobBlock(text, "resolve")).find((s) => /release-gate\.mjs/.test(s.run || ""));
     check(!!resolve && /--sha "\$\(git rev-parse "\$\{TAG\}\^\{commit\}"\)"/.test(resolve.run), `${name} refuses to build installers from a tag whose commit CI did not pass`);
   }
@@ -618,7 +620,9 @@ try {
     const withMac = section([...withoutMac, "GUIDON-9.9.9-macos-universal.dmg", MAC_NAME]);
     check(/\| Mac \| \[GUIDON-9\.9\.9-macos-universal\.dmg\]\(/.test(withMac) && !withMac.includes(MAC_NAME), "the Downloads section's Mac row links the versioned file and never lists the fixed name (the page is for people)");
     const noDmg = section(withoutMac);
-    check(!/\| Mac \|/.test(noDmg) && /\| Mac or Linux \|/.test(noDmg), "with no Mac build attached there is no Mac download row, only the browser one (a row is a promise the link works)");
+    check(!/\| Mac \| \[GUIDON/.test(noDmg) && /\| Mac \| \[Open GUIDON in your browser\]/.test(noDmg), "with no Mac build attached there is no Mac download row, only the browser one (a row is a promise the link works)");
+    const noDesktop = section(withoutMac.filter((n) => !/linux/.test(n)));
+    check(!/\| (Mac|Linux computer) \| \[GUIDON/.test(noDesktop) && /\| Mac or Linux \|/.test(noDesktop), "with neither a Mac nor a Linux build attached the page offers one browser row for both");
     const box = sandbox("manifest-cli-mac");
     const rel = path.join(box.dir, "release.json"), notes = path.join(box.dir, "notes.md");
     writeFileSync(rel, JSON.stringify({ body: "", assets: [...withoutMac, "GUIDON-9.9.9-macos-universal.dmg"].map((name) => ({ name })) }));
@@ -780,6 +784,33 @@ try {
      9. The firmware is compiled on every run (firmware.yml, called by ci.yml and part of `CI green`),
         and the lane-parser host test can no longer be silently skipped on CI
      =================================================================== */
+  /* ===================================================================
+     8L. The Linux lane (2026-12-19): AppImage + deb + rpm, optional files,
+     its own workflow, never able to decide Latest.
+     =================================================================== */
+  console.log("\n8L. Linux: optional files, its own lane, a self-tested AppImage (none of it can decide Latest)");
+  {
+    const LNX = OPTIONAL_ALIASES.linux;
+    check(LNX === "GUIDON-linux-x86_64.AppImage", "the Linux fixed name is GUIDON-linux-x86_64.AppImage");
+    const linuxAssets = expectedAssets("9.9.9").filter((a) => a.group === "linux");
+    check(linuxAssets.length === 4 && linuxAssets.every((a) => a.required === false), "the four Linux files (AppImage, fixed-name AppImage, .deb, .rpm) are all optional");
+    check(expectedAssets("1.18.1").every((a) => a.group !== "linux"), "releases from before the Linux fork (1.18.1 and older) are not expected to carry Linux files");
+    const noLinux = FULL.filter((n) => !/linux/.test(n));
+    check(verdict("9.9.9", noLinux).complete, "a slow or failed Linux lane cannot hold the Android and Windows buttons hostage");
+    const page = renderDownloads({ version: "9.9.9", tag: "v9.9.9", repo: "o/r", present: FULL });
+    check(/\| Linux computer \| \[GUIDON-9\.9\.9-linux-x86_64\.AppImage\]\(/.test(page) && /linux-amd64\.deb/.test(page) && /linux-x86_64\.rpm/.test(page) && !page.includes("(https://github.com/o/r/releases/download/v9.9.9/" + LNX + ")"),
+      "with the Linux build attached the page lists the AppImage, .deb and .rpm by their versioned names, never the fixed name");
+    const linuxCode = linuxWf.split("\n").filter((l) => !/^\s*#/.test(l)).join("\n");
+    check(!/--latest\b/.test(linuxCode), "release-linux.yml never touches the Latest flag");
+    check(/release-out\/GUIDON-linux-x86_64\.AppImage/.test(linuxCode) && /gh release upload/.test(linuxCode), "release-linux.yml uploads the fixed-name AppImage beside the versioned one");
+    check(/linux-selftest\.sh/.test(linuxCode), "release-linux.yml self-tests the AppImage before it publishes it");
+    check(/runs-on:\s*ubuntu-22\.04/.test(linuxCode), "the Linux build runs on ubuntu-22.04 (old enough glibc for current distros)");
+    const waits = needsOf(assetsCode);
+    check(!waits.some((w) => /linux/i.test(w)), "no release-assets.yml job waits on a Linux job");
+    const uses = new Set([...linuxWf.matchAll(/^\s*(?:-\s*)?uses:\s*(\S+)/gm)].map((m) => m[1]));
+    check([...uses].every((u) => /^actions\/(checkout|setup-node|upload-artifact)@[0-9a-f]{40}$/.test(u)), `release-linux.yml adds no new action - every uses: is SHA-pinned (${[...uses].length} distinct)`, "release-linux.yml uses: " + [...uses].join(", "));
+  }
+
   console.log("\n9. Firmware check: compiled on every run and gating, host test cannot be skipped on CI");
   {
     const fw = wf("firmware.yml");
