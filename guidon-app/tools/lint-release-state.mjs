@@ -274,7 +274,7 @@ export function lintReleaseState({ root, cut = false }) {
     // The optional (Mac) fixed-name file. A direct link to it is only honest
     // behind the MAC_DIRECT_LINK switch, and the lane that builds it must not
     // be able to decide whether a release becomes Latest.
-    const macLinked = linked.filter((n) => optional.has(n));
+    const macLinked = linked.filter((n) => n === OPTIONAL_ALIASES.macos);
     const beforeMac = failures.length;
     for (const a of expectedAssets("0.0.1").filter((x) => optional.has(x.name))) {
       if (a.required) bad(`(f) ${a.name} is declared optional (OPTIONAL_ALIASES) but expectedAssets() requires it - the Apple lane could hold a release out of Latest`);
@@ -294,6 +294,29 @@ export function lintReleaseState({ root, cut = false }) {
       else note("(f) MAC_DIRECT_LINK is off (the default): the Mac button stays on the releases list, which can never be a dead link, until the owner switches the direct link on - see docs/release-runbook.md");
     }
     if (failures.length === beforeMac) ok("(f) the Mac lane cannot decide Latest: its fixed-name file is optional in the manifest, release-apple.yml never touches the Latest flag, and no other release job waits on an Apple job");
+
+    // The Linux lane (2026-12-19): the same rules as the Mac lane. Its files
+    // are optional, release-linux.yml never touches the Latest flag, no other
+    // release job waits on it, and a direct in-app link to its fixed-name
+    // AppImage sits behind a literal LINUX_DIRECT_LINK switch.
+    const beforeLinux = failures.length;
+    const linuxFile = wfNames.find((n) => /^release-linux\.ya?ml$/.test(n));
+    if (!linuxFile) bad("(f) .github/workflows/release-linux.yml is missing - nothing builds the Linux desktop app");
+    else {
+      if (/--latest\b/.test(codeOf(linuxFile))) bad("(f) release-linux.yml touches the Latest flag - the Linux lane must never decide whether a release is Latest");
+      for (const n of wfNames.filter((x) => x !== linuxFile)) {
+        const waits = needsOf(codeOf(n)).filter((x) => /\blinux\b/i.test(x));
+        if (waits.length) bad(`(f) ${n} waits on a Linux job (${waits.join("; ")}) - a slow or failed Linux build could hold a release out of Latest`);
+      }
+    }
+    if (expectedAssets("9.9.9").some((a) => a.group === "linux" && a.required)) bad("(f) a Linux file is REQUIRED in expectedAssets() - the Linux lane could hold a release out of Latest");
+    if (linked.includes(OPTIONAL_ALIASES.linux)) {
+      const sw = /\bconst\s+LINUX_DIRECT_LINK\s*=\s*(true|false)\s*;/.exec(html);
+      if (!sw) bad("(f) the app links to the Linux fixed-name file but has no literal `const LINUX_DIRECT_LINK = true|false;` switch");
+      else if (sw[1] === "true") note(`(f) LINUX_DIRECT_LINK is ON: the #/share Linux button downloads ${OPTIONAL_ALIASES.linux} straight from the Latest release`);
+      else note("(f) LINUX_DIRECT_LINK is off (the default): the Linux button stays on the releases list until a Latest release carries the AppImage - see docs/release-runbook.md");
+    }
+    if (failures.length === beforeLinux) ok("(f) the Linux lane cannot decide Latest: its files are optional in the manifest, release-linux.yml never touches the Latest flag, and no other release job waits on a Linux job");
   }
 
   /* ---- (e) release marker files ---------------------------------------- */

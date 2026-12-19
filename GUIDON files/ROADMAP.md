@@ -472,6 +472,22 @@ Source: `GUIDON files/AUDIT-2026-09.md` section 6 (the audit of PRs #172-#183 an
 
 **Owner decisions outstanding:** listed in the audit's section 5 (twenty items: repository settings, rights and content, product behaviour, release and platform).
 
+## 3h. IN REVIEW (2026-12-19): every platform the owner named, and the owner's own phones
+
+Owner's direction (2026-12-19): GUIDON must work on **Windows, Linux, iOS and Android**; Android ships as APKs, iOS as the Home Screen web app (PWA) until it can be sideloaded; the owner's devices are a **Galaxy Z Fold5** and an **iPhone 17 Pro Max**, and both get bug testing and benchmarking.
+
+| Platform | How it ships | State |
+|---|---|---|
+| Windows | NSIS setup .exe + MSI (`release-assets.yml`) | shipped |
+| Android | signed APK + AAB, signed on the owner's PC | shipped; next release paused on the signing key |
+| iOS / iPadOS | hosted PWA (Safari > Add to Home Screen, `pages.yml`); Simulator parity build | shipped; native sideload later |
+| Linux | AppImage + .deb + .rpm (`release-linux.yml`, optional lane) | **new, in review** |
+| Mac | universal .dmg (`release-apple.yml`) | shipped (ad-hoc signed) |
+
+Done in the PR: the Linux fork end to end (build config, Study Rooms LAN listing and keep-awake on Linux, CI smoke + self-test, release lane, Downloads rows, #/share Linux panel) and `test-target-devices.mjs` (Fold5 cover/inner, iPhone 17 Pro Max, both orientations, every screen, with benchmarks). See CHANGELOG "Unreleased".
+
+Next, needs the owner or the hardware: (1) the signing key, then cut 1.19.0 so the first Linux files and the Fold5 APK exist; (2) on the Fold5, install the APK and run the adb suites plus `docs/device-test-plan.md`; (3) on the iPhone 17 Pro Max, install the PWA and walk the same plan; (4) after a Latest release carries the AppImage, switch `LINUX_DIRECT_LINK` on. Later: a native iOS sideload build (needs an Apple developer account or AltStore-style signing).
+
 ## 4. Deliberately not built — and why
 
 Not gaps. Each of these was scoped, considered, and declined on its own merits. Revisit only if the stated condition changes.

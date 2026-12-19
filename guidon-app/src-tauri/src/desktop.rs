@@ -189,12 +189,18 @@ pub fn route_hash_js(route: &str) -> String {
 
 /// `GUIDON_ACCEL=off` skips installing the accelerator guard, for debugging
 /// keyboard behaviour without a release build.
+#[cfg_attr(not(windows), allow(dead_code))] // Windows-only R3 guard (installed by main.rs under cfg(windows)); unused on Linux/macOS
 pub const ACCEL_OFF_ENV: &str = "GUIDON_ACCEL";
+#[cfg_attr(not(windows), allow(dead_code))] // Windows-only R3 guard (installed by main.rs under cfg(windows)); unused on Linux/macOS
 pub const ACCEL_OFF_VALUE: &str = "off";
 
+#[cfg_attr(not(windows), allow(dead_code))] // Windows-only R3 guard (installed by main.rs under cfg(windows)); unused on Linux/macOS
 const VK_F5: u32 = 0x74;
+#[cfg_attr(not(windows), allow(dead_code))] // Windows-only R3 guard (installed by main.rs under cfg(windows)); unused on Linux/macOS
 const VK_F3: u32 = 0x72;
+#[cfg_attr(not(windows), allow(dead_code))] // Windows-only R3 guard (installed by main.rs under cfg(windows)); unused on Linux/macOS
 const VK_R: u32 = 0x52;
+#[cfg_attr(not(windows), allow(dead_code))] // Windows-only R3 guard (installed by main.rs under cfg(windows)); unused on Linux/macOS
 const VK_P: u32 = 0x50;
 
 /// The ONE allow-list: exactly the (virtual-key, ctrl-held) pairs this
@@ -205,6 +211,7 @@ const VK_P: u32 = 0x50;
 /// back/forward, and Ctrl+=/Ctrl+-/Ctrl+0 (R4) - must keep working, which
 /// is exactly what `AreBrowserAcceleratorKeysEnabled(false)` cannot do (it
 /// blocks all of those too).
+#[cfg_attr(not(windows), allow(dead_code))] // Windows-only R3 guard (installed by main.rs under cfg(windows)); unused on Linux/macOS
 pub fn is_blocked_accelerator(virtual_key: u32, ctrl: bool) -> bool {
     match virtual_key {
         VK_F5 | VK_F3 => true,

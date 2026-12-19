@@ -142,6 +142,9 @@ jobs:
           # this the release stays at zero assets until someone remembers
           # to click workflow_dispatch by hand (see the fan-out note at the
           # top of this file).
-          echo "Dispatching release-assets.yml and release-apple.yml for $TAG..."
+          echo "Dispatching release-assets.yml, release-apple.yml and release-linux.yml for $TAG..."
           gh workflow run release-assets.yml --repo "$GITHUB_REPOSITORY" --ref main -f tag="$TAG"
           gh workflow run release-apple.yml --repo "$GITHUB_REPOSITORY" --ref main
+          # The Linux lane (2026-12-19): optional like the Mac one, so it is
+          # dispatched the same way and nothing waits on it.
+          gh workflow run release-linux.yml --repo "$GITHUB_REPOSITORY" --ref main
