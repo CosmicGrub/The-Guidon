@@ -63,7 +63,8 @@ const truth = await page.evaluate(() => {
     cp: cp ? { title: cp.title, ref: cp.source[0].pub, asOf: cp.source[0].edition, confidence: cp.confidence, pillar: cp.pillar } : null,
     ts: ts ? { title: ts.title, ref: ts.source[0].pub, asOf: ts.source[0].edition, confidence: ts.confidence, pillar: ts.pillar } : null,
     c4856: c4856 ? { ref: c4856.source[0].pub, asOf: c4856.source[0].edition } : null,
-    propAcctAsOf: propAcct.map((e) => e.source[0].edition),
+    propAcctAsOf: propAcct.map((e) => { const r = e.source.find((x) => x.pub === "AR 735-5"); return r ? r.edition : null; }),
+    handReceipt7104: (() => { const e = byId("doc-hand-receipt-types-and-responsibilities"); const r = e && e.source.find((x) => x.pub === "AR 710-4"); return r ? r.edition : null; })(),
     newCards,
   };
 });
@@ -84,6 +85,9 @@ const truth = await page.evaluate(() => {
 (truth.propAcctAsOf.length === 2 && truth.propAcctAsOf.every((d) => d === "2016-11"))
   ? ok('both AR 735-5 Property Accountability entries now say asOf "2016-11" (the current 9 Nov 2016 edition; was "2016-05")')
   : bad("Property Accountability asOf values: " + JSON.stringify(truth.propAcctAsOf));
+(truth.handReceipt7104 === "15 Apr 2026")
+  ? ok('hand-receipt entry cites AR 710-4 (15 Apr 2026), which replaced AR 710-2 for hand receipts')
+  : bad("hand-receipt entry AR 710-4 edition: " + JSON.stringify(truth.handReceipt7104));
 const cardsOk = truth.newCards.every(Boolean)
   && truth.newCards.slice(0, 2).every((c) => c.category === "Counseling (ATP 6-22.1)" && c.pillar === "Leadership & Counseling")
   && truth.newCards.slice(2).every((c) => c.category === "ADP 7-0 (Training Doctrine)" && c.pillar === "Training Management");

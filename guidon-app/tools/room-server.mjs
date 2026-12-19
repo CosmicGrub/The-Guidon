@@ -49,7 +49,11 @@
  *     with another `from` is a spoof and is dropped; a NEW socket claiming
  *     a fingerprint already bound in the room replaces the old socket
  *     (a phone reconnecting after a drop keeps its fingerprint), which is
- *     closed 4001 "replaced"
+ *     closed 4001 "replaced" - but ONLY when the new socket's first frame
+ *     is a hello whose `resume` equals the seat token the host handed that
+ *     fingerprint in its last `welcome` (B8: a fingerprint is public, a
+ *     token is not). Any other claim on a live seat is refused 4006 "seat
+ *     held" (dropped seat-claim) and the old socket keeps the seat
  *   - peer frames go to the room's host socket (the `to` is ignored); host
  *     frames go to the named fingerprint or, with "*", to every bound peer
  *   - a socket the server has already told to close (4001 replaced, 4002
@@ -76,7 +80,7 @@
  */
 import { createServer } from "node:http";
 import { createServer as createHttpsServer } from "node:https";
-import { createHash } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { networkInterfaces } from "node:os";
 import { resolve, dirname } from "node:path";
@@ -181,9 +185,16 @@ export async function startRoomServer(opts = {}) {
     evidence.stats = { ...stats, uptimeMs: Date.now() - startedAt };
     try { await writeFile(opts.evidence, JSON.stringify(evidence, null, 2) + "\n", "utf8"); } catch (e) { say("evidence write failed: " + e.message); }
   }
+  function holdsSeat(room, frame) {
+    const held = room.tokens.get(frame.from);
+    const resume = frame.t === "hello" && frame.body && typeof frame.body.resume === "string" ? frame.body.resume : null;
+    if (typeof held !== "string" || resume == null) return false;
+    const a = Buffer.from(held, "utf8"), b = Buffer.from(resume, "utf8");
+    return a.length === b.length && timingSafeEqual(a, b);
+  }
   function roomOf(code) {
     let r = rooms.get(code);
-    if (!r) { r = { code, host: null, peers: new Map(), sockets: new Set(), createdAt: Date.now() }; rooms.set(code, r); }
+    if (!r) { r = { code, host: null, peers: new Map(), tokens: new Map(), sockets: new Set(), createdAt: Date.now() }; rooms.set(code, r); }
     return r;
   }
   function send(conn, op, payload) {
@@ -232,7 +243,15 @@ export async function startRoomServer(opts = {}) {
     const room = roomOf(conn.room);
     if (conn.fp == null) {
       const prev = conn.role === "host" ? (room.host && room.host !== conn && room.host.fp === frame.from ? room.host : null) : room.peers.get(frame.from);
-      if (prev && prev !== conn && !prev.dead) closeConn(prev, 4001, "replaced");
+      if (prev && prev !== conn && !prev.dead) {
+        if (conn.role !== "host" && !prev.closeSent && !holdsSeat(room, frame)) {
+          /* B8: claiming a live seat's (public) fingerprint is not enough;
+             only the token from the host's own welcome takes its socket. */
+          closeConn(conn, 4006, "seat held");
+          return drop(conn, "seat-claim");
+        }
+        closeConn(prev, 4001, "replaced");
+      }
       conn.fp = frame.from;
       conn.rec.fp = frame.from;
       if (conn.role !== "host") room.peers.set(frame.from, conn);
@@ -254,6 +273,7 @@ export async function startRoomServer(opts = {}) {
     } else {
       return drop(conn, "unknown-to");
     }
+    if (conn.role === "host" && frame.t === "welcome" && d.to && d.to !== "*" && frame.body && typeof frame.body.token === "string") room.tokens.set(d.to, frame.body.token);
     const payload = Buffer.from(text, "utf8");
     for (const t of targets) { if (send(t, 0x1, payload)) { stats.framesOut++; t.rec.frames.out++; } }
   }
