@@ -15907,6 +15907,15 @@ window.G = window.G || {};
         values: heatValues,
         min: 0,
         cellH: 14,
+        // 47px cells so "Learning" and "Mastered" (about 45px of 10px text)
+        // sit side by side without touching, and a 129px gutter with labels
+        // cut at 18 characters so no category label is clipped on the left
+        // (at 20 characters CI's font ran 4px past the edge). The grid is
+        // 270px, inside the 272px panel on a Fold5 cover screen (344px).
+        // The 26px default made the three headers overlap.
+        cellW: 47,
+        rowLabelW: 129,
+        rowLabelMax: 18,
         ariaLabel: "Category mastery heatmap: " + heatCats.length + " categories by New, Learning, and Mastered card counts",
         valueFormat: (v, row, col) => {
           const c = heatCats.find((x) => x.cat === row);
@@ -18375,6 +18384,7 @@ window.G = window.G || {};
   //     emptyColor: "var(--line)",             // optional; null/no-data cell color
   //     cellW: 26, cellH: 22,                  // optional per-cell px size
   //     rowLabelW: 132, colHeaderH: 26,         // optional label gutter px size
+  //     rowLabelMax: 20,                        // optional; row labels are cut to this many characters
   //     maxHeight: 480,                         // optional vertical-scroll cap (px)
   //     valueFormat: (v, row, col) => "…",      // optional per-cell tooltip text
   //     className: "",
@@ -18389,6 +18399,7 @@ window.G = window.G || {};
     const cellH = cfg.cellH > 0 ? cfg.cellH : 22;
     const rowLabelW = cfg.rowLabelW > 0 ? cfg.rowLabelW : 132;
     const colHeaderH = cfg.colHeaderH > 0 ? cfg.colHeaderH : 26;
+    const rowLabelMax = cfg.rowLabelMax > 0 ? cfg.rowLabelMax : 20;
     const accentColor = cfg.accentColor || "var(--cyan)";
     const emptyColor = cfg.emptyColor || "var(--line)";
     const min = cfg.min != null ? cfg.min : 0;
@@ -18421,7 +18432,7 @@ window.G = window.G || {};
     for (let r = 0; r < R; r++) {
       const y = colHeaderH + r * cellH;
       svg += '<text x="' + (rowLabelW - 8) + '" y="' + (y + cellH / 2 + 4) + '" text-anchor="end" font-size="10.5" fill="var(--text-dim)" font-family="inherit">' +
-        util.esc(String(rows[r]).slice(0, 20)) + '</text>';
+        util.esc(String(rows[r]).slice(0, rowLabelMax)) + '</text>';
       for (let c = 0; c < C; c++) {
         const raw = values[r] && values[r][c];
         const x = rowLabelW + c * cellW;

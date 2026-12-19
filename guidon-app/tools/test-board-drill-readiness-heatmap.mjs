@@ -31,6 +31,7 @@
 import { chromium } from "playwright";
 import { serve } from "./server.mjs";
 import { dismissOnboarding } from "./dismiss-onboarding.mjs";
+import { until } from "./testkit.mjs";
 
 let fails = 0;
 const ok = (m) => console.log("  PASS  " + m);
@@ -172,10 +173,10 @@ JSON.stringify(rendered.colHeaders) === JSON.stringify(["New", "Learning", "Mast
 
 // Per-category, per-bucket value check: every rendered row's 3 values must
 // exactly match the independently re-derived catScores breakdown, keyed by
-// truncated row label (heatmapGrid slices row labels to 20 chars).
+// truncated row label (this caller passes rowLabelMax: 18).
 let mismatches = 0;
 derived.catScores.forEach((c, i) => {
-  const expectedLabel = c.cat.slice(0, 20);
+  const expectedLabel = c.cat.slice(0, 18);
   const gotLabel = rendered.rowLabels[i];
   const gotRow = rendered.rows[i] || [];
   const expectedRow = [c.newCt, c.learningCt, c.masteredCt];
@@ -215,6 +216,49 @@ rendered.maxOpacity > rendered.minOpacity
 rendered.wrapScrollHeight > rendered.wrapClientHeight
   ? ok("vertical scroll cap engages for real: scrollHeight (" + rendered.wrapScrollHeight + "px) > clientHeight (" + rendered.wrapClientHeight + "px)")
   : bad("no scroll overflow: scrollHeight=" + rendered.wrapScrollHeight + " clientHeight=" + rendered.wrapClientHeight);
+
+// ── Column headers must not collide, and the grid must fit a Fold cover ─
+// Found 2026-12-18 at 344px (Galaxy Fold5 cover screen): with the default
+// 26px cells, "Learning" and "Mastered" (about 40px of 10px text each)
+// overlapped each other and "New". This is a measured check on the real
+// text boxes, at the Fold cover width and at a desktop width.
+async function headerLayout() {
+  return page.evaluate(() => {
+    const panel = Array.from(document.querySelectorAll(".panel")).find((p) => {
+      const eyebrow = p.querySelector(".eyebrow");
+      return eyebrow && eyebrow.textContent.trim() === "All Categories";
+    });
+    const svg = panel && panel.querySelector(".chart-heatmap-svg");
+    const wrap = panel && panel.querySelector(".chart-heatmap-wrap");
+    if (!svg || !wrap) return null;
+    const heads = [...svg.querySelectorAll("text")].slice(0, 3).map((t) => {
+      const r = t.getBoundingClientRect();
+      return { text: t.textContent, left: r.left, right: r.right };
+    });
+    const svgLeft = svg.getBoundingClientRect().left;
+    const minLabelLeft = Math.min(...[...svg.querySelectorAll("text")].map((t) => t.getBoundingClientRect().left - svgLeft));
+    return { heads, minLabelLeft, wrapScrollW: wrap.scrollWidth, wrapClientW: wrap.clientWidth };
+  });
+}
+for (const width of [344, 1280]) {
+  await page.setViewportSize({ width, height: 900 });
+  await until(page, (w) => window.innerWidth === w, width);
+  const lay = await headerLayout();
+  if (!lay) { bad(width + "px: heatmap not found for the header check"); continue; }
+  const overlaps = [];
+  for (let i = 1; i < lay.heads.length; i++) {
+    if (lay.heads[i].left < lay.heads[i - 1].right - 0.5) overlaps.push(lay.heads[i - 1].text + "/" + lay.heads[i].text);
+  }
+  overlaps.length === 0
+    ? ok(width + "px: column headers New / Learning / Mastered do not overlap")
+    : bad(width + "px: column headers overlap: " + overlaps.join(", ") + " " + JSON.stringify(lay.heads));
+  lay.minLabelLeft >= 0
+    ? ok(width + "px: no category label is cut off on the left")
+    : bad(width + "px: a category label starts " + (-lay.minLabelLeft).toFixed(1) + "px left of the grid and is cut off");
+  lay.wrapScrollW <= lay.wrapClientW + 1
+    ? ok(width + "px: the grid fits its panel without sideways scrolling (" + lay.wrapScrollW + " <= " + lay.wrapClientW + ")")
+    : bad(width + "px: the grid is wider than its panel (" + lay.wrapScrollW + " > " + lay.wrapClientW + ")");
+}
 
 // ── "Needs Work" panel above must still keep its own untouched .bar rows ─
 const needsWorkBars = await page.evaluate(() => {
