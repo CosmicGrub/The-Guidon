@@ -132,7 +132,7 @@ jobs:
         # and package.json's own engines.node ">=24" floor - this job runs a
         # plain `npm ci && npm run build`, nothing Node-20-specific, so there
         # was no reason for it to be the one workflow drifted from that floor.
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: 24
           cache: npm
@@ -155,7 +155,7 @@ jobs:
         # path: is resolved from the repo root regardless of this job's own
         # working-directory default above (that default only applies to
         # `run:` shell steps, not an action's own `with:` inputs).
-        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9  # v5.0.0
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf  # v5.0.1
         with:
           path: guidon-app/web
 
