@@ -48,7 +48,7 @@ section shows how old each policy area is and who to confirm it with, because
 
 | Fork | Get it | Built from |
 |---|---|---|
-| **Windows (PC)** | [`GUIDON-windows-setup.exe`](https://github.com/CosmicGrub/The-Guidon/releases/latest/download/GUIDON-windows-setup.exe) — per-user installer, no admin. MSI on the [releases page](https://github.com/CosmicGrub/The-Guidon/releases/latest) for managed deployment. | [`guidon-app/src-tauri/`](guidon-app/src-tauri/) (Tauri 2, ~2.4 MB) |
+| **Windows (PC)** | [`GUIDON-windows-setup.exe`](https://github.com/CosmicGrub/The-Guidon/releases/latest/download/GUIDON-windows-setup.exe) — per-user installer, no admin. MSI on the [releases page](https://github.com/CosmicGrub/The-Guidon/releases/latest) for managed deployment. No-install build: [`GUIDON-1.4.7-portable.exe`](releases/v1.4.7/) (old version, the last one made). | [`guidon-app/src-tauri/`](guidon-app/src-tauri/) (Tauri 2, ~2.4 MB) |
 | **Android** | [`GUIDON-android.apk`](https://github.com/CosmicGrub/The-Guidon/releases/latest/download/GUIDON-android.apk) — signed, sideloadable. AAB on the [releases page](https://github.com/CosmicGrub/The-Guidon/releases/latest) for a future Play listing. | [`guidon-app/android/`](guidon-app/android/) (Capacitor 8) |
 | **Web / PWA** | Host the built `web/` bundle on any static server — installs as an app on Android, Windows and iOS, works offline after first load. | [`guidon-app/src/`](guidon-app/src/) + service worker |
 | **Single file** | `GUIDON-X.Y.Z-standalone.html` on the [releases page](https://github.com/CosmicGrub/The-Guidon/releases/latest) — open from disk, no server, no network, no install. | same source, build variant |
@@ -65,6 +65,7 @@ for every file.
 | [`guidon-app/`](guidon-app/) | Source and build. Start at its README. |
 | [`GUIDON files/`](GUIDON%20files/) | Canonical project docs: masterfile (session-by-session history and reasoning), changelog, machine-readable state, deploy guide, design system. |
 | [GitHub releases](https://github.com/CosmicGrub/The-Guidon/releases) | Versioned builds for every platform fork (not stored in the repository). |
+| [`releases/v1.4.7/`](releases/v1.4.7/) | The last portable (no-install) Windows build, kept because newer releases do not include one. |
 
 ## Quick start
 
