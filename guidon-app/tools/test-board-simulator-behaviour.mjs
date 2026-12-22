@@ -369,6 +369,27 @@ const un = await page2.evaluate(() => ({ text: (document.querySelector("[data-bo
 (await waitLive(/can't be opened right now/, page2)) ? ok("...and announces it") : bad("missing scenario not announced: " + JSON.stringify(await liveText(page2)));
 });
 
+/* ---- 9. Step 2 opens the Mock Board even when the Board page is slow to draw ---- */
+// An earlier visit to the Board page leaves its _openMockBoard hook behind, tied
+// to a page that is gone. Calling that one instead of the new page's left the
+// Soldier on Board Drill.
+await section("section 9", async () => {
+const page3 = await boot();
+await page3.evaluate(() => { location.hash = "#/board"; });
+await page3.waitForFunction(() => !!(window.G && G.board && G.board._openMockBoard), null, WAIT);
+await openSim(page3);
+await page3.evaluate(() => {
+  const draw = G.board.render;
+  const slow = async function (...args) { await new Promise((r) => setTimeout(r, 400)); window.__slowDraws = (window.__slowDraws || 0) + 1; return draw.apply(G.board, args); };
+  G.board.render = slow;
+  for (const r of Object.values(G.routes || {})) if (r && r.render === draw) r.render = slow;
+});
+await page3.locator("button[data-board-sim-knowledge]").click();
+await page3.waitForFunction(() => window.__slowDraws > 0, null, WAIT);
+const opened = await page3.waitForFunction(() => !!document.querySelector(".mb-setup select"), null, { timeout: 5000 }).then(() => true).catch(() => false);
+opened ? ok("step 2 opens the Mock Board on a slow device that visited the Board page earlier") : bad("step 2 on a slow Board page did not open the Mock Board (stale hook from the earlier visit)");
+});
+
 offsite.length === 0 ? ok("fully offline: not one request left the local app") : bad("off-site requests: " + offsite.join(", "));
 noise.length === 0 ? ok("no console errors/warnings or page errors in either context") : bad(`console noise: ${noise.join(" | ")}`);
 
