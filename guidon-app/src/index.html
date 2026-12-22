@@ -142,6 +142,9 @@ r.classList.toggle("large-targets",!!a.largeTargets);
      the solid chips already use) is at least 5.27:1 in all 30 themes, which tools/test-contrast.mjs now measures. */
   --here-tag-bg:  var(--green);
   --here-tag-ink: var(--btn-ink);
+  /* Non-text contrast tokens: see the per-theme block right after this rule. */
+  --field-border: #62707b;
+  --focus-ring: var(--cyan);
 
   --text:      #e6edf3;
   --text-dim:  #9fb0bd;
@@ -164,6 +167,12 @@ r.classList.toggle("large-targets",!!a.largeTargets);
   --text-1: var(--text);
   --text-2: var(--text-dim);
 }
+
+/* Non-text contrast (WCAG 1.4.11, v1.18.0 deferral): a form field's border and the keyboard focus ring must be at least 3:1
+   against every surface a field or control sits on (--bg, --bg-2, --panel, --panel-2). --line-2 is a quiet divider (about 1.4:1),
+   so fields get their own --field-border: --line-2 mixed toward --text until it reaches 3.2:1 in that theme. The ring stays the
+   theme's --cyan except in four light themes where that was under 3:1. Each theme block sets its own values (first line of the
+   block). tools/test-contrast-nontext.mjs measures both. */
 
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
@@ -394,7 +403,7 @@ input[type="checkbox"] + label { font-size: max(.95rem, 14px); color: var(--text
 label { display: block; font-family: var(--font-mono); font-size: .69rem; letter-spacing: .08em;
   text-transform: uppercase; color: var(--text-dim); margin: 12px 0 4px; }
 input[type="text"], input[type="number"], textarea, select {
-  width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--line-2);
+  width: 100%; background: var(--bg); color: var(--text); border:1px solid var(--field-border);
   border-radius: var(--radius-sm); padding: 9px 11px; font-family: var(--font-mono); font-size: .81rem; }
 /* DEDUPED: a — merged below */
 
@@ -404,7 +413,7 @@ input:focus, textarea:focus, select:focus { outline: none; border-color: var(--a
    on every surface a theme defines, and tools/test-contrast-full.mjs now measures ::placeholder in every theme. opacity is set explicitly
    because Firefox dims a placeholder to 0.54 by default, which would wash the colour out again. */
 ::placeholder { color: var(--text-mute); opacity: 1; }
-input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 6px; background: var(--bg); border: 1px solid var(--line-2); border-radius: 999px; }
+input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 6px; background: var(--bg); border:1px solid var(--field-border); border-radius: 999px; }
 input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: var(--amber); box-shadow: var(--glow-amber); cursor: pointer; }
 input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border: none; border-radius: 50%; background: var(--amber); cursor: pointer; }
 .switch { display:flex; align-items:center; gap:10px; }
@@ -747,7 +756,7 @@ html.high-contrast nav.nav[data-scroll-y] { -webkit-mask-image: none; mask-image
    ====================================================================== */
 
 /* ---- Accessibility: visible focus + reduced motion ---- */
-:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; border-radius: 4px; }
+:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: 4px; }
 .skip-link { position: absolute; left: -999px; top: 0; z-index: 100; background: var(--amber); color: var(--btn-ink, #1a1206);
   padding: 8px 12px; border-radius: 0 0 var(--radius-sm) 0; font-family: var(--font-head); }
 .skip-link:focus { left: 0; }
@@ -1895,13 +1904,13 @@ input.in[type="date"] { padding-block: 0; }
 .poa-row { display:flex; flex-direction:column; gap:5px; margin-bottom:14px; }
 .poa-label { font-family:var(--font-head); font-weight:600; color:var(--text); font-size:.95rem; }
 .poa-hint { font-size:.74rem; color:var(--text-mute); }
-.counsel-poa input, .counsel-poa textarea { width:100%; background:var(--bg); color:var(--text); border:1px solid var(--line-2); border-radius:var(--radius-sm); padding:9px 11px; font-family:var(--font-mono); font-size:.81rem; }
+.counsel-poa input, .counsel-poa textarea { width:100%; background:var(--bg); color:var(--text); border:1px solid var(--field-border); border-radius:var(--radius-sm); padding:9px 11px; font-family:var(--font-mono); font-size:.81rem; }
 /* DEDUPED: a — merged below */
 
 .counsel-poa textarea { resize:vertical; }
 /* Counseling > Examples search box: it had no rule of its own, so a dark theme drew it in the browser's grey (#3b3b3b) with the placeholder
    on that grey at 2.6:1 to 4.2:1 in 18 themes. It now looks like every other text field in the app. */
-.doc-search-input { width:100%; box-sizing:border-box; margin:0 0 10px; background:var(--bg); color:var(--text); border:1px solid var(--line-2); border-radius:var(--radius-sm); padding:9px 11px; font-family:var(--font-mono); font-size:.81rem; }
+.doc-search-input { width:100%; box-sizing:border-box; margin:0 0 10px; background:var(--bg); color:var(--text); border:1px solid var(--field-border); border-radius:var(--radius-sm); padding:9px 11px; font-family:var(--font-mono); font-size:.81rem; }
 /* DEDUPED: a — merged below */
 
 .poa-actions, .idp-actions { display:flex; gap:10px; margin-top:6px; flex-wrap:wrap; }
@@ -1962,7 +1971,7 @@ input.in[type="date"] { padding-block: 0; }
 .idp-form { display:flex; flex-direction:column; gap:0; margin-bottom:16px; }
 .idp-row { display:flex; flex-direction:column; gap:5px; margin-bottom:12px; }
 .idp-label { font-family:var(--font-head); font-weight:600; font-size:.9rem; color:var(--text); }
-.idp-form input, .idp-form select { width:100%; background:var(--bg-2); border:1px solid var(--line-2);
+.idp-form input, .idp-form select { width:100%; background:var(--bg-2); border:1px solid var(--field-border);
   color:var(--text); border-radius:var(--radius-sm); padding:8px 11px; font-family:var(--font-body); font-size:.93rem; }
 .idp-list { display:flex; flex-direction:column; gap:10px; }
 .idp-goal { border-left:3px solid var(--line-2); }
@@ -1973,7 +1982,7 @@ input.in[type="date"] { padding-block: 0; }
 /* DEDUPED: a — merged below */
 
 .idp-goal-ctl { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
-.idp-goal-ctl select { background:var(--bg-2); border:1px solid var(--line-2); color:var(--text);
+.idp-goal-ctl select { background:var(--bg-2); border:1px solid var(--field-border); color:var(--text);
   border-radius:var(--radius-sm); padding:5px 9px; font-family:var(--font-body); font-size:.85rem; }
 
 @media print {
@@ -1999,7 +2008,7 @@ input.in[type="date"] { padding-block: 0; }
 .mb-comp-list li { font-size:.86rem; color:var(--text); line-height:1.4; }
 .mb-row { display:flex; flex-direction:column; gap:6px; }
 .mb-label { font-family:var(--font-head); font-weight:600; color:var(--text); font-size:.92rem; }
-.mb-row select { background:var(--bg-2); border:1px solid var(--line-2); color:var(--text);
+.mb-row select { background:var(--bg-2); border:1px solid var(--field-border); color:var(--text);
   border-radius:var(--radius-sm); padding:8px 11px; font-family:var(--font-body); font-size:.93rem; max-width:220px; }
 .mb-cat-chips { display:flex; flex-wrap:wrap; gap:6px; }
 .mb-cat-chip { background:var(--panel-2); border:1px solid var(--line-2); color:var(--text-dim);
@@ -2074,7 +2083,7 @@ input.in[type="date"] { padding-block: 0; }
 .wr-anat-d { color:var(--text-dim); font-size:.84rem; line-height:1.4; }
 .wr-grader-h { font-family:var(--font-head); font-weight:700; color:var(--text); font-size:.92rem;
   text-transform:uppercase; letter-spacing:.05em; margin-bottom:10px; }
-.wr-bullet-input { width:100%; background:var(--bg-2); border:1px solid var(--line-2); color:var(--text);
+.wr-bullet-input { width:100%; background:var(--bg-2); border:1px solid var(--field-border); color:var(--text);
   border-radius:var(--radius-sm); padding:11px 12px; font-family:var(--font-body); font-size:1rem; resize:vertical; line-height:1.4; }
 .wr-bullet-input:focus { outline:none; border-color:var(--amber); box-shadow:var(--glow-amber); }
 .wr-score-wrap { display:flex; gap:16px; margin-top:14px; align-items:flex-start; flex-wrap:wrap; }
@@ -2138,7 +2147,7 @@ input.in[type="date"] { padding-block: 0; }
   .wr-memo-layout { display: grid; grid-template-columns: minmax(260px, 320px) 1fr; gap: 16px; align-items: start; }
   .wr-memo-layout > .wr-rules { position: sticky; top: 16px; }
 }
-.wr-form input, .wr-form textarea { width:100%; background:var(--bg); color:var(--text); border:1px solid var(--line-2); border-radius:var(--radius-sm); padding:9px 11px; font-family:var(--font-mono); font-size:.81rem; }
+.wr-form input, .wr-form textarea { width:100%; background:var(--bg); color:var(--text); border:1px solid var(--field-border); border-radius:var(--radius-sm); padding:9px 11px; font-family:var(--font-mono); font-size:.81rem; }
 /* DEDUPED: a — merged below */
 
 @media print {
@@ -2208,7 +2217,7 @@ input.in[type="date"] { padding-block: 0; }
 
 .fin-calc-row { display:flex; flex-direction:column; gap:5px; margin-bottom:10px; }
 .fin-calc-row label { font-family:var(--font-head); font-weight:600; color:var(--text); font-size:.88rem; }
-.fin-calc-row input { background:var(--bg-2); border:1px solid var(--line-2); color:var(--text);
+.fin-calc-row input { background:var(--bg-2); border:1px solid var(--field-border); color:var(--text);
                       border-radius:var(--radius-sm); padding:8px 11px; font-size:.95rem;
                       font-family:var(--font-body); width:100%; max-width:220px; }
 .fin-calc-row input:focus { outline:none; border-color:var(--amber); box-shadow:var(--glow-amber); }
@@ -2525,7 +2534,7 @@ button:focus-visible,
 .card.click:focus-visible,
 [role="button"]:focus-visible,
 a:focus-visible {
-  outline: 2px solid var(--cyan);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 /* Remove bare :focus outline for elements that get :focus-visible treatment */
@@ -3455,7 +3464,7 @@ mark.dict-hi {
 .ob-input {
   width: 100%;
   background: var(--bg);
-  border: 1px solid var(--border);
+  border: 1px solid var(--field-border);
   border-radius: 6px;
   color: var(--text-1);
   padding: 9px 12px;
@@ -3859,7 +3868,7 @@ html.light .panel { box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
 html.light .topbar { border-bottom: 1px solid var(--line); background: var(--bg-2); }
 html.light .nav { border-right: 1px solid var(--line); background: var(--bg-2); }
 html.light input, html.light textarea, html.light select {
-  background: var(--bg); border-color: var(--border); color: var(--text-1);
+  background: var(--bg); border-color: var(--field-border); color: var(--text-1);
 }
 html.light .card { background: var(--bg-2); border-color: var(--border); }
 html.light .ob-card { background: var(--bg); border-color: var(--border); }
@@ -4408,7 +4417,7 @@ html[data-theme="night-vision"] {
 
 /* ============================ FIELD MANUAL (default) ==================
    Aged paper, olive-drab ink, typewriter feel. Light. */
-html[data-theme="field-manual"] {
+html[data-theme="field-manual"] { --field-border: #7c6f5b;
   --bg:#e8dfc9; --bg-2:#ddd0af; --panel:#f4eeda; --panel-2:#ece1c6;
   --line:#c2b28b; --line-2:#a8977a; --border:#c2b28b;
   --amber:#4b5320; --btn-ink:#ffffff; --amber-dim:#6b7a2e; --cyan:#3d6b6b; --green:#4b5320; --red:#8c2f2f; --violet:#6b5a3d;
@@ -4420,7 +4429,7 @@ html[data-theme="field-manual"] {
 
 /* ============================ TOPOGRAPHIC ============================
    Deep forest green, contour texture. Dark. */
-html[data-theme="topographic"] {
+html[data-theme="topographic"] { --field-border: #778f7a;
   --bg:#16281f; --bg-2:#122019; --panel:#1e3527; --panel-2:#24402f;
   --line:#35513d; --line-2:#46654d; --border:#35513d;
   --amber:#7bbf6a; --btn-ink:#000000; --amber-dim:#5a9749; --cyan:#74aadb; --green:#83c373; --red:#c1683f; --violet:#c9b280;
@@ -4432,7 +4441,7 @@ html[data-theme="topographic"] {
 
 /* ============================ PARADE REST ============================
    Daylight navy + brass, high-legibility. Light. */
-html[data-theme="parade-rest"] {
+html[data-theme="parade-rest"] { --field-border: #7c8790;
   --bg:#f4f6f8; --bg-2:#ffffff; --panel:#ffffff; --panel-2:#eef1f4;
   --line:#d7dde3; --line-2:#c3ccd4; --border:#d7dde3;
   --amber:#1c3d5a; --btn-ink:#ffffff; --amber-dim:#2f5478; --cyan:#2f6b8a; --green:#2f6b3f; --red:#b3261e; --violet:#5a4a8a;
@@ -4445,7 +4454,7 @@ html[data-theme="parade-rest"] {
 
 /* ============================ BLACKOUT ==============================
    True-black OLED, red-only. Night discipline. */
-html[data-theme="blackout"] {
+html[data-theme="blackout"] { --field-border: #805757;
   --bg:#000000; --bg-2:#050202; --panel:#0a0303; --panel-2:#120505;
   --line:#2a0d0d; --line-2:#3d1313; --border:#2a0d0d;
   --amber:#ff3b3b; --btn-ink:#000000; --amber-dim:#a32020; --cyan:#ff3b3b; --green:#ff3b3b; --red:#ff3b3b; --violet:#ff3b3b;
@@ -5466,7 +5475,7 @@ html.reduce-motion .nav-drawer, html[data-motion="minimal"] .nav-drawer { transi
    ====================================================================== */
 
 /* ---- Desert Cadence (light, warm coyote) ---- */
-html[data-theme="desert-cadence"]{
+html[data-theme="desert-cadence"]{ --field-border: #71644b;
   --bg:#d8cbaa;--bg-2:#cfc09a;--panel:#e7dcc0;--panel-2:#ded0ae;
   --line:#b7a67f;--line-2:#9c8a68;--border:#b7a67f;
   --amber:#6b5426; --btn-ink:#ffffff;--amber-dim:#8a6f38;--cyan:#3f5a4a;--green:#4b5320;--red:#8c3a2f;--violet:#6b5a3d;
@@ -5474,7 +5483,7 @@ html[data-theme="desert-cadence"]{
   --radius:3px;--radius-sm:2px;--shadow:0 2px 6px rgba(44,38,28,.14);--glow-amber:none;
 }
 /* ---- Squadron Blue (dark navy) ---- */
-html[data-theme="squadron-blue"]{
+html[data-theme="squadron-blue"]{ --field-border: #667f93;
   --bg:#0f1b2b;--bg-2:#0c1726;--panel:#16273d;--panel-2:#1c3049;
   --line:#274058;--line-2:#37566f;--border:#274058;
   --amber:#5aa6ff; --btn-ink:#000000;--amber-dim:#3f7fc7;--cyan:#69d0e0;--green:#6fce9b;--red:#ff7a6b;--violet:#c8a24a;
@@ -5483,7 +5492,7 @@ html[data-theme="squadron-blue"]{
   --glow-amber:0 0 0 1px rgba(90,166,255,.3), 0 0 16px rgba(90,166,255,.1);
 }
 /* ---- Range Red (warm oxblood dark) ---- */
-html[data-theme="range-red"]{
+html[data-theme="range-red"]{ --field-border: #816a68;
   --bg:#161010;--bg-2:#120c0c;--panel:#201616;--panel-2:#2a1c1c;
   --line:#3d2828;--line-2:#523636;--border:#3d2828;
   --amber:#e07a52; --btn-ink:#000000;--amber-dim:#b25f3f;--cyan:#d0a05a;--green:#c9a25a;--red:#e0674f;--violet:#c99f7a;
@@ -5492,7 +5501,7 @@ html[data-theme="range-red"]{
   --glow-amber:0 0 0 1px rgba(224,122,82,.28), 0 0 14px rgba(224,122,82,.1);
 }
 /* ---- Subdued (neutral grayscale, focus) ---- */
-html[data-theme="subdued"]{
+html[data-theme="subdued"]{ --field-border: #737b83;
   --bg:#15191d;--bg-2:#11151a;--panel:#1e242a;--panel-2:#262d34;
   --line:#333b43;--line-2:#454f58;--border:#333b43;
   --amber:#c7ced4; --btn-ink:#000000;--amber-dim:#9aa2a9;--cyan:#aab3ba;--green:#a7b0a7;--red:#c98f8f;--violet:#b0a7c0;
@@ -5500,7 +5509,7 @@ html[data-theme="subdued"]{
   --radius:6px;--radius-sm:4px;--shadow:0 5px 18px rgba(0,0,0,.35);--glow-amber:0 0 0 1px rgba(199,206,212,.22);
 }
 /* ---- Slate Focus (muted slate + sage) ---- */
-html[data-theme="slate-focus"]{
+html[data-theme="slate-focus"]{ --field-border: #75808b;
   --bg:#1a1e24;--bg-2:#161a1f;--panel:#222831;--panel-2:#2a323c;
   --line:#38424e;--line-2:#4a5764;--border:#38424e;
   --amber:#8fb4c8; --btn-ink:#000000;--amber-dim:#6d93a7;--cyan:#8fb4c8;--green:#a3b18a;--red:#c88f8a;--violet:#a9a7c4;
@@ -5508,7 +5517,7 @@ html[data-theme="slate-focus"]{
   --radius:8px;--radius-sm:5px;--shadow:0 6px 20px rgba(0,0,0,.32);--glow-amber:0 0 0 1px rgba(143,180,200,.24);
 }
 /* ---- Nautical Dusk (low-blue warm dark, evening focus) ---- */
-html[data-theme="nautical-dusk"]{
+html[data-theme="nautical-dusk"]{ --field-border: #797e90;
   --bg:#171b26;--bg-2:#13161f;--panel:#20263a;--panel-2:#28304a;
   --line:#37405c;--line-2:#4a5573;--border:#37405c;
   --amber:#e8c07d; --btn-ink:#000000;--amber-dim:#c19a5a;--cyan:#7fa8b0;--green:#a7bd8a;--red:#d99277;--violet:#b6a7c9;
@@ -5516,7 +5525,7 @@ html[data-theme="nautical-dusk"]{
   --radius:7px;--radius-sm:4px;--shadow:0 6px 20px rgba(0,0,0,.4);--glow-amber:0 0 0 1px rgba(232,192,125,.24);
 }
 /* ---- Sepia Study (warm light, gentlest reading) ---- */
-html[data-theme="sepia-study"]{
+html[data-theme="sepia-study"]{ --field-border: #86775f;
   --bg:#efe6d6;--bg-2:#e7dcc8;--panel:#f7f1e6;--panel-2:#efe6d4;
   --line:#d8c9ae;--line-2:#c2b090;--border:#d8c9ae;
   --amber:#5a4632; --btn-ink:#ffffff;--amber-dim:#7a5c3a;--cyan:#4a6b63;--green:#5a6b3a;--red:#9a4a3a;--violet:#6b5a4a;
@@ -5524,7 +5533,7 @@ html[data-theme="sepia-study"]{
   --radius:4px;--radius-sm:2px;--shadow:0 2px 6px rgba(51,41,28,.12);--glow-amber:none;
 }
 /* ---- Signal Amber (HC dark, AAA) ---- */
-html[data-theme="signal-amber"]{
+html[data-theme="signal-amber"]{ --field-border: #686868;
   --bg:#000000;--bg-2:#0c0c0c;--panel:#0c0c0c;--panel-2:#161616;
   --line:#3a3a3a;--line-2:#555;--border:#4a4a4a;
   --amber:#ffcf33; --btn-ink:#000000;--amber-dim:#e0b400;--cyan:#66e0ff;--green:#66ff99;--red:#ff8a7a;--violet:#e0b0ff;
@@ -5532,7 +5541,7 @@ html[data-theme="signal-amber"]{
   --radius:4px;--radius-sm:2px;--shadow:none;--glow-amber:0 0 0 2px rgba(255,207,51,.5);
 }
 /* ---- Ink & Paper (HC light, AAA) ---- */
-html[data-theme="ink-paper"]{
+html[data-theme="ink-paper"]{ --field-border: var(--line-2);
   --bg:#ffffff;--bg-2:#f4f4f4;--panel:#ffffff;--panel-2:#eeeeee;
   --line:#5a5a5a;--line-2:#333;--border:#4a4a4a;
   --amber:#004a99; --btn-ink:#ffffff;--amber-dim:#003a7a;--cyan:#005a6b;--green:#1a6b1a;--red:#b3120b;--violet:#5a1a99;
@@ -5854,7 +5863,7 @@ html.focus-mode .status-chip { opacity:.5; }
 .cpdf-steptitle{font-family:var(--font-head);letter-spacing:.03em;font-size:.9rem;color:var(--ink-amber);margin-bottom:10px}
 .cpdf-field{margin:10px 0}
 .cpdf-label{display:block;font-family:var(--font-head);text-transform:uppercase;letter-spacing:.04em;font-size:.66rem;color:var(--ink-amber);margin-bottom:4px}
-.cpdf-input,.cpdf-select,.cpdf-textarea{width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:5px;background:var(--bg);color:var(--text);font-size:.86rem;font-family:inherit}
+.cpdf-input,.cpdf-select,.cpdf-textarea{width:100%;padding:8px 10px;border:1px solid var(--field-border);border-radius:5px;background:var(--bg);color:var(--text);font-size:.86rem;font-family:inherit}
 .cpdf-textarea{resize:vertical;min-height:70px;line-height:1.5}
 .cpdf-select{margin-bottom:6px;cursor:pointer}
 .cpdf-section{margin:14px 0;padding-top:8px;border-top:1px solid var(--line)}
@@ -6114,7 +6123,7 @@ html[data-content-density="dense"] .readiness-val { font-size: 1.25rem; }
 .rem-item-label{font-weight:600}
 .rem-item-when{font-size:12px;color:var(--text-dim);margin-top:2px}
 .rem-form{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-.rem-form select,.rem-form input{flex:1;min-width:120px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text)}
+.rem-form select,.rem-form input{flex:1;min-width:120px;padding:8px 10px;border:1px solid var(--field-border);border-radius:8px;background:var(--bg);color:var(--text)}
 @media(max-width:640px){.rem-form select,.rem-form input{min-width:100%}.reminder-when{min-width:90px}}
 
 /* Salary Negotiation (Money tab) */
@@ -6134,19 +6143,19 @@ html[data-content-density="dense"] .readiness-val { font-size: 1.25rem; }
 .fin-worksheet{margin-top:14px}
 .fin-range-rows,.fin-range-row,.fin-skills-row,.fin-check-row,.fin-plan-row{display:flex;flex-direction:column;gap:8px}
 .fin-range-row,.fin-skills-row{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0;align-items:center}
-.fin-range-row input,.fin-skills-row input{flex:1;min-width:110px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text)}
+.fin-range-row input,.fin-skills-row input{flex:1;min-width:110px;padding:8px 10px;border:1px solid var(--field-border);border-radius:8px;background:var(--bg);color:var(--text)}
 .fin-example{margin:10px 0;padding:10px;border:1px dashed var(--line);border-radius:8px}
 .fin-check-cat{margin:12px 0}
 .fin-check-row{flex-direction:row;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
 .fin-check-item{flex:1;min-width:200px;font-size:13px}
-.fin-check-row select{padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text)}
+.fin-check-row select{padding:6px 10px;border:1px solid var(--field-border);border-radius:8px;background:var(--bg);color:var(--text)}
 .fin-email{margin:10px 0;padding:12px;border:1px solid var(--line);border-radius:8px}
 .fin-email-subject{font-size:12px;color:var(--text-dim);margin:4px 0}
 .fin-email-body{white-space:pre-wrap;font-family:inherit;font-size:13px;background:var(--panel-2,rgba(127,127,127,.05));padding:10px;border-radius:8px;margin:0}
 .fin-plan-row{flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0}
 .fin-plan-item{flex:0 0 160px;font-size:13px}
-.fin-plan-row select{padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text)}
-.fin-plan-row input{flex:1;min-width:140px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text)}
+.fin-plan-row select{padding:6px 10px;border:1px solid var(--field-border);border-radius:8px;background:var(--bg);color:var(--text)}
+.fin-plan-row input{flex:1;min-width:140px;padding:8px 10px;border:1px solid var(--field-border);border-radius:8px;background:var(--bg);color:var(--text)}
 @media(max-width:640px){.fin-range-row input,.fin-skills-row input{min-width:100%}.fin-check-row{flex-direction:column;align-items:flex-start}.fin-plan-item{flex:0 0 100%}}
 
 /* Federal Hiring (ETS/Transition tab) */
@@ -6570,7 +6579,7 @@ a.res-url:hover{text-decoration:underline}
    Every --text-dim value was solved numerically to clear 4.5:1 against BOTH
    --bg and --panel before this file was written, not adjusted afterwards.
    ================================================================= */
-html[data-theme="graphite-calm"] {
+html[data-theme="graphite-calm"] { --field-border: #74787d;
   --bg: #15181c; --bg-2: #1f2226; --bg-3: #272a2e;
   --panel: #1c2026; --panel-2: #262a30;
   --line: #2f3337; --line-2: #3d4145; --border: #4a4d51;
@@ -6581,7 +6590,7 @@ html[data-theme="graphite-calm"] {
   --btn-ink: #14171a;
   --glow-amber: none;
 }
-html[data-theme="umber-lamp"] {
+html[data-theme="umber-lamp"] { --field-border: #7a756e;
   --bg: #191512; --bg-2: #231f1c; --bg-3: #2c2724;
   --panel: #211c18; --panel-2: #2b2622;
   --line: #342f2b; --line-2: #423e39; --border: #4f4a45;
@@ -6592,7 +6601,7 @@ html[data-theme="umber-lamp"] {
   --btn-ink: #14171a;
   --glow-amber: none;
 }
-html[data-theme="pine-dusk"] {
+html[data-theme="pine-dusk"] { --field-border: #727974;
   --bg: #131815; --bg-2: #1d221f; --bg-3: #252a27;
   --panel: #1a211d; --panel-2: #242b27;
   --line: #2d332f; --line-2: #3b413d; --border: #484d4a;
@@ -6603,7 +6612,7 @@ html[data-theme="pine-dusk"] {
   --btn-ink: #14171a;
   --glow-amber: none;
 }
-html[data-theme="slate-quiet"] {
+html[data-theme="slate-quiet"] { --field-border: #808489;
   --bg: #20242a; --bg-2: #2a2e34; --bg-3: #32363b;
   --panel: #282d34; --panel-2: #31363d;
   --line: #393d43; --line-2: #474b51; --border: #53575c;
@@ -6614,7 +6623,7 @@ html[data-theme="slate-quiet"] {
   --btn-ink: #14171a;
   --glow-amber: none;
 }
-html[data-theme="clay-warm"] {
+html[data-theme="clay-warm"] { --field-border: #847d77;
   --bg: #241f1c; --bg-2: #2e2926; --bg-3: #36312d;
   --panel: #2c2622; --panel-2: #36302b;
   --line: #3e3935; --line-2: #4c4642; --border: #58524d;
@@ -6625,7 +6634,7 @@ html[data-theme="clay-warm"] {
   --btn-ink: #14171a;
   --glow-amber: none;
 }
-html[data-theme="harbor-mid"] {
+html[data-theme="harbor-mid"] { --field-border: #7b8287;
   --bg: #1b2126; --bg-2: #252b30; --bg-3: #2d3338;
   --panel: #232a30; --panel-2: #2c3339;
   --line: #353b40; --line-2: #42494e; --border: #4e5459;
@@ -6636,7 +6645,7 @@ html[data-theme="harbor-mid"] {
   --btn-ink: #14171a;
   --glow-amber: none;
 }
-html[data-theme="parchment-read"] {
+html[data-theme="parchment-read"] { --field-border: #847f79; --focus-ring: #788373;
   --bg: #f4efe6; --bg-2: #ece7de; --bg-3: #e6e1d8;
   --panel: #fbf7f0; --panel-2: #f0ece5;
   --line: #d9d4cc; --line-2: #cbc6be; --border: #bebab2;
@@ -6647,7 +6656,7 @@ html[data-theme="parchment-read"] {
   --btn-ink: #f5f7f8;
   --glow-amber: none;
 }
-html[data-theme="bone-neutral"] {
+html[data-theme="bone-neutral"] { --field-border: #7f8081; --focus-ring: #5c879e;
   --bg: #f2f2f0; --bg-2: #eaeae8; --bg-3: #e3e4e2;
   --panel: #fafaf8; --panel-2: #efefee;
   --line: #d7d7d6; --line-2: #c8c9c8; --border: #bcbcbb;
@@ -6658,7 +6667,7 @@ html[data-theme="bone-neutral"] {
   --btn-ink: #f5f7f8;
   --glow-amber: none;
 }
-html[data-theme="overcast-glare"] {
+html[data-theme="overcast-glare"] { --field-border: #7c8085; --focus-ring: #57859c;
   --bg: #eceff2; --bg-2: #e4e7ea; --bg-3: #dee1e4;
   --panel: #f7f9fb; --panel-2: #eceef0;
   --line: #d1d5d8; --line-2: #c3c6ca; --border: #b6babe;
@@ -6669,7 +6678,7 @@ html[data-theme="overcast-glare"] {
   --btn-ink: #f5f7f8;
   --glow-amber: none;
 }
-html[data-theme="sandstone-sun"] {
+html[data-theme="sandstone-sun"] { --field-border: #817b72; --focus-ring: #7a7e6d;
   --bg: #f0e9dd; --bg-2: #e8e1d5; --bg-3: #e2dbcf;
   --panel: #f9f4ea; --panel-2: #eee9e0;
   --line: #d5cfc3; --line-2: #c7c1b6; --border: #bbb4aa;
@@ -6689,7 +6698,7 @@ html[data-theme="sandstone-sun"] {
    has its own distinct rationale rather than being a copy of an existing
    theme with new colors swapped in - see the comment on each block for how it
    differs from the closest existing theme in the set above. ============= */
-html[data-theme="amber-dusk"] {
+html[data-theme="amber-dusk"] { --field-border: #7c6d5d;
   /* Warm, reduced-blue-light dark: near-black warm ground (lower blue
      channel throughout than Umber Lamp's #191512), a muted (lower-
      saturation) amber than Umber Lamp's #d0a068, and a deliberately
@@ -6705,7 +6714,7 @@ html[data-theme="amber-dusk"] {
   --btn-ink: #14100c;
   --glow-amber: none;
 }
-html[data-theme="ash-quiet"] {
+html[data-theme="ash-quiet"] { --field-border: #7b7a72;
   /* Low-contrast-but-AA dark for long reading sessions: a fully neutral
      warm-grey ("ash"), not the existing Slate Quiet's cool blue-grey
      (#20242a/#8fb0cc) or Subdued's colder, more separated neutral scale
@@ -6722,7 +6731,7 @@ html[data-theme="ash-quiet"] {
   --btn-ink: #131311;
   --glow-amber: none;
 }
-html[data-theme="warm-paper"] {
+html[data-theme="warm-paper"] { --field-border: #867b61;
   /* A genuinely warm cream/off-white light theme with soft ink-BLACK text -
      the real differentiator from Parchment Read and Sepia Study, both of
      which already cover "warm off-white paper" but pair it with brown ink
@@ -6740,7 +6749,7 @@ html[data-theme="warm-paper"] {
   --btn-ink: #f7f1e4;
   --glow-amber: none;
 }
-html[data-theme="night-shift"] {
+html[data-theme="night-shift"] { --field-border: #75685e;
   /* Deep, almost-monochrome dark for late-night use, biased toward warm
      ambers/reds with minimal blue content anywhere in the palette -
      distinct from Blackout (true #000, literal red-only) and Range Red
@@ -6761,7 +6770,7 @@ html[data-theme="night-shift"] {
   --btn-ink: #120e0c;
   --glow-amber: none;
 }
-html[data-theme="forest-quiet"] {
+html[data-theme="forest-quiet"] { --field-border: #767a72;
   /* A muted, desaturated green-grey dark theme - checked against BOTH
      existing green-leaning themes before picking colors: Topographic (the
      saturated forest-green contour theme, --amber:#7bbf6a) is the obvious
@@ -6783,7 +6792,7 @@ html[data-theme="forest-quiet"] {
   --btn-ink: #14170f;
   --glow-amber: none;
 }
-html[data-theme="soft-contrast"] {
+html[data-theme="soft-contrast"] { --field-border: #75757d;
   /* Deliberately tuned for light sensitivity: no pure black background, no
      pure white text (same as every theme in this file), PLUS - the real
      differentiator - explicit --shadow/--glow-amber overrides gentler than
@@ -11775,6 +11784,31 @@ window.G = window.G || {};
     return "Too soon to change this card's date — it still comes back " + when + ".";
   }
 
+  // Board-date cap (v1.18.0 deferral). With a board date ahead, a card graded
+  // Know It / Down Cold must come back BEFORE the board, not after it: a 21-day
+  // interval set 10 days out would put the card's next review after the Soldier
+  // has already sat the board. The interval is shortened, not just the date, so
+  // due - interval * DAY is still the review time isEarlyReview() relies on.
+  // The last review lands no later than the day before the board (its start in
+  // local time minus a day). Nothing is capped when the board is a day or less
+  // away, is past, or is not set; misses (0, 1) are already short.
+  function capAtBoard(s, boardISO, now) {
+    if (!s || !boardISO || !/^\d{4}-\d{2}-\d{2}$/.test(boardISO)) return s;
+    const boardStart = new Date(boardISO + "T00:00:00").getTime();
+    if (!isFinite(boardStart)) return s;
+    const capDays = Math.floor((boardStart - DAY - now) / DAY);
+    if (capDays >= 1 && +s.interval > capDays) {
+      s.interval = capDays;
+      s.due = now + capDays * DAY;
+    }
+    return s;
+  }
+  // util is not in scope where the scheduler block is lifted out on its own
+  // (tools/test-srs-early-review.mjs), so a missing board date is "".
+  function schedulerBoardDate() {
+    try { return (typeof util !== "undefined" && util.resolveBoardDate) ? util.resolveBoardDate() : ""; } catch (e) { return ""; }
+  }
+
   function schedule(s, grade) {
     if (grade === true) grade = 2;
     if (grade === false) grade = 0;
@@ -11822,6 +11856,7 @@ window.G = window.G || {};
       s.due = now + s.interval * DAY;
       s.misses = Math.max(0, (s.misses || 0) - 0.5); // symmetric with the +0.5/+1 increments above
     }
+    if (grade >= 2) capAtBoard(s, schedulerBoardDate(), now);
     s.lastGrade = grade;
     return s;
   }
@@ -12005,6 +12040,11 @@ window.G = window.G || {};
       });
     }
 
+    // End-of-pass panel (v1.18.0 deferral): outside 5-minute reps the deck wraps
+    // forever, so a Soldier never learned they had been through every card.
+    // passGraded/passRecalled/passMissed count this pass only; passPanel is set
+    // when a grade wraps the deck back to its first card.
+    let passGraded = 0, passRecalled = 0, passMissed = 0, passPanel = false;
     let queue = [], idx = 0, seen = 0, recalled = 0, srsMap = {}, dueOnlyMode = false, leechOnlyMode = false, starOnlyMode = false, mosFilterCode = null, unitFilterId = null;
     let flipped = false;
     // "5-Minute Board Reps" (ROADMAP §3f Phase 1): a capped daily set - due
@@ -12043,7 +12083,7 @@ window.G = window.G || {};
       // `seen` keeps counting would repeat some cards and never show others.
       if (repsMode) { util.toast("A reps set is a fixed sequence — exit reps to shuffle the full deck."); return; }
       queue = shuffle(queue);
-      idx = 0; flipped = false;
+      idx = 0; flipped = false; passGraded = 0; passRecalled = 0; passMissed = 0; passPanel = false;
       util.toast("Deck reshuffled.");
       draw();
     });
@@ -12171,7 +12211,7 @@ window.G = window.G || {};
         queue = await composeReps(ordered);
         repsSize = queue.length;
       }
-      idx = 0; seen = 0; recalled = 0; flipped = false;
+      idx = 0; seen = 0; recalled = 0; flipped = false; passGraded = 0; passRecalled = 0; passMissed = 0; passPanel = false;
       if (!dueOnlyMode && dueCount > 0 && idx === 0 && seen === 0) {
         dueChip.replaceChildren(G.util.icon("clock", 13), document.createTextNode(" " + dueCount + " due — select to drill these first"));
       }
@@ -12284,6 +12324,37 @@ window.G = window.G || {};
       cardWrap.appendChild(panel);
     }
 
+    // A pass ends when a grade takes the deck back to its first card. Shown only
+    // after 3 or more grades in the pass, so a two-card filter does not stop
+    // the Soldier after every card.
+    const PASS_PANEL_MIN = 3;
+    function drawPassDone() {
+      const now = Date.now();
+      let dueNow = 0, nextDue = 0;
+      const ids = new Set(queue.map((q) => q.id));
+      ids.forEach((id) => {
+        const r = srsMap[id] || {};
+        const d = +r.due || 0;
+        if (d <= now) dueNow++;
+        else if (!nextDue || d < nextDue) nextDue = d;
+      });
+      (tally.querySelector(".v") || {}).textContent = `Pass complete  ·  recalled ${recalled}/${seen}`; // the whole sitting, as on the card path
+      const panel = el("div.panel.reps-done.pass-done", { role: "status", "aria-live": "polite" });
+      panel.appendChild(el("div.eyebrow", { text: "Pass complete" }));
+      panel.appendChild(el("div.reps-big", { text: passRecalled + " / " + passGraded }));
+      const parts = ["You went through every card in this deck. " + passRecalled + " recalled (Know It or Down Cold)."];
+      if (passMissed) parts.push(passMissed + (passMissed === 1 ? " grade was" : " grades were") + " Needs Help or Somewhat; those cards come back early in the next pass.");
+      if (dueNow) parts.push(dueNow + (dueNow === 1 ? " card is" : " cards are") + " due now.");
+      else if (nextDue) { let when = ""; try { when = new Date(nextDue).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" }); } catch (e) {} if (when) parts.push("Nothing else is due until " + when + "."); }
+      panel.appendChild(el("p.hint", { text: parts.join(" ") }));
+      const next = el("button.btn.primary.sm.pass-next", { type: "button", text: "Start next pass" });
+      next.addEventListener("click", () => { passPanel = false; passGraded = 0; passRecalled = 0; passMissed = 0; draw(); cardWrap.focus(); });
+      const home = el("button.btn.ghost.sm", { type: "button", text: "Back to Home" });
+      home.addEventListener("click", () => { location.hash = "#/home"; });
+      panel.appendChild(el("div.btn-row", { style: "justify-content:center; margin-top:12px" }, [next, home]));
+      cardWrap.appendChild(panel);
+    }
+
     function buildBackContent(q) {
       const back = el("div.qz-face.qz-back");
       const scroll = el("div.qz-back-scroll", { tabindex: "0", role: "region", "aria-label": "Answer content, scrollable" });
@@ -12393,6 +12464,7 @@ window.G = window.G || {};
       // cardWrap, and a stray 1-4 keypress on the completion panel would
       // grade an off-screen card (review finding, reproduced live).
       if (repsMode && repsSize > 0 && seen >= repsSize) { flipped = false; drawRepsDone(); return; }
+      if (passPanel && !repsMode && queue.length) { flipped = false; drawPassDone(); return; }
       if (!queue.length) {
         // Up to 5 independent filter dimensions can combine here (category,
         // difficulty, Due only, Leeches only, My Bookmarks). The generic
@@ -12910,6 +12982,7 @@ window.G = window.G || {};
         util.toastSaveFailure("Couldn't save that grade to your review schedule.");
       }
       seen++; if (gradeLevel >= 2) recalled++;
+      if (!repsMode) { passGraded++; if (gradeLevel >= 2) passRecalled++; else passMissed++; }
       // Needs Help / Somewhat joins today's carry-over list (pinned first in
       // the next set); a real recall leaves it. See the repsMissed comment.
       if (repsMode) { if (gradeLevel <= 1) repsMissed.add(q.id); else repsMissed.delete(q.id); }
@@ -12953,6 +13026,7 @@ window.G = window.G || {};
         }
       }
       idx++;
+      if (!repsMode && queue.length && idx % queue.length === 0 && passGraded >= PASS_PANEL_MIN) passPanel = true;
       draw();
       // Item 9 fix: draw() just tore down and rebuilt cardWrap's entire DOM
       // (util.clear(cardWrap) above), including whichever grade/nav button
@@ -12970,7 +13044,8 @@ window.G = window.G || {};
       // in the shared UX helpers) against the separate #a11y-live node, not
       // cardWrap's subtree — so this focus() neither races nor double-fires
       // against it.
-      cardWrap.focus();
+      const passNext = passPanel ? cardWrap.querySelector(".pass-next") : null;
+      if (passNext) passNext.focus(); else cardWrap.focus();
     }
 
     // Keyboard shortcuts, scoped to the card container (not global) so they
@@ -12985,6 +13060,7 @@ window.G = window.G || {};
       // Reps set complete: the panel has no card, so arrows and 1-4 are
       // inert until "Another set"/"Keep drilling"/"Exit reps" rebuilds.
       if (repsMode && repsSize && seen >= repsSize) return;
+      if (passPanel) return; // the pass panel has no card either; its buttons take Enter/Space themselves
       const q = queue[idx % queue.length];
       if (e.key === " " || e.key === "Enter") {
         // cardWrap has no focusable content of its own, so this handler
