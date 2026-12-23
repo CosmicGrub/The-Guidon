@@ -1043,7 +1043,12 @@ window.G = window.G || {};
         } catch (e) {}
         const remaining = freshFamilies.filter((f) => f.id !== family.id);
         try { await G.db.put("kv", { k: PLANS_KEY, v: remaining }); }
-        catch (e) { try { util.toast("Couldn't delete that plan. It is still saved."); } catch (e2) {} return; }
+        catch (e) {
+          // Nothing was removed from the device, so nothing is taken off the
+          // screen and the board reminder stays.
+          try { util.toast("GUIDON couldn't delete that plan. Nothing was changed - try again."); } catch (e2) {}
+          return;
+        }
         families = remaining;
         updateFamiliesCache(families);
         pruneScope();
@@ -1171,7 +1176,16 @@ window.G = window.G || {};
     // buildNeedsReviewRow()'s searchBtn below).
     function buildDiffPanel(family) {
       const latest = family.history[0]; // unshifted newest-first in build()
-      const diff = latest.diff || { added: [], removed: [], coverageChanged: [] };
+      // A restored or older row can hold a revision whose diff is missing parts
+      // (the restore check looks at the plan, not inside each diff). Keep what
+      // is readable; one bad entry must not stop the plan from opening.
+      const rawDiff = latest.diff && typeof latest.diff === "object" ? latest.diff : {};
+      const names = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === "string") : []);
+      const diff = {
+        added: names(rawDiff.added),
+        removed: names(rawDiff.removed),
+        coverageChanged: (Array.isArray(rawDiff.coverageChanged) ? rawDiff.coverageChanged : []).filter((c) => c && typeof c.topic === "string" && c.before && c.after),
+      };
       const wrap = el("div.panel", { style: "margin-top:10px" });
       const dateStr = latest.importedAt ? new Date(latest.importedAt).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : "the last import";
       const summary = "+" + diff.added.length + " / −" + diff.removed.length + " / ~" + diff.coverageChanged.length;

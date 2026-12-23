@@ -444,16 +444,29 @@ export async function until(page, fn, arg, { timeout = PATIENCE_MS } = {}) {
  * state is a local closure (no cross-call collisions, nothing left
  * running after this function returns), a thrown predicate error rejects
  * this call's own page.evaluate() and propagates immediately, and each
- * tick's page.evaluate() simply targets whatever document is current.
+ * tick's page.evaluate() simply targets whatever document is current. The one
+ * tick that is INSIDE the page when it navigates is thrown away with the old
+ * page ("Execution context was destroyed"); that is not a verdict on the
+ * condition, so the wait lets the new page load and asks again there.
  */
 export async function untilAsync(page, fn, arg, { timeout = PATIENCE_MS } = {}) {
   const fnSource = fn.toString();
   const deadline = Date.now() + timeout;
   for (;;) {
-    const ok = await page.evaluate(({ fnSource, arg }) => {
-      const predicate = new Function("arg", "return (" + fnSource + ")(arg)");
-      return predicate(arg);
-    }, { fnSource, arg });
+    let ok = false;
+    try {
+      ok = await page.evaluate(({ fnSource, arg }) => {
+        const predicate = new Function("arg", "return (" + fnSource + ")(arg)");
+        return predicate(arg);
+      }, { fnSource, arg });
+    } catch (e) {
+      if (!/Execution context was destroyed/.test(String(e && e.message))) throw e;
+      const left = deadline - Date.now();
+      if (left <= 0) return false;
+      // A page that never finishes loading is this wait timing out, no more.
+      try { await page.waitForLoadState("load", { timeout: left }); }
+      catch (e2) { if (e2 && e2.name === "TimeoutError") return false; throw e2; }
+    }
     if (ok) return true;
     if (Date.now() >= deadline) return false;
     await new Promise((r) => setTimeout(r, 20));

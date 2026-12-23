@@ -1262,7 +1262,64 @@ finalMenuState.cardCount === 1 && /1st Battalion/.test(finalMenuState.gridText)
   : bad("final menu state: " + JSON.stringify({ cardCount: finalMenuState.cardCount, gridText: finalMenuState.gridText.slice(0, 80) }));
 
 /* ========================================================================
-   (h) Council audit of the PR 212/214 review findings, through the real screens:
+   (h) A damaged revision record, and a delete the device could not save
+   ======================================================================== */
+
+// A restored or older row can hold a revision with no usable diff. The restore
+// check lets it through (the plan itself is good), so the reader has to cope:
+// the plan opens, and only what is readable in the diff is shown.
+const damagedDiffs = [{}, { added: "x" }, { added: [null, "Land navigation"], removed: [7], coverageChanged: [null, { topic: "T" }] }, "text"];
+for (const diff of damagedDiffs) {
+  await page.evaluate(async (d) => {
+    const K = window.G.moiImport.PLANS_KEY;
+    const r = await window.G.db.get("kv", K);
+    const fams = r.v; fams[0].history = [{ importedAt: 1700000000000, diff: d }];
+    await window.G.db.put("kv", { k: K, v: fams });
+  }, diff);
+  let opened = "";
+  try { await openFamilyExpanded(/1st Battalion/); } catch (e) { opened = String(e.message).split("\n")[0]; }
+  const shown = await page.evaluate(() => {
+    const b = [...document.querySelectorAll("button")].find((x) => /What changed since/.test(x.textContent || ""));
+    if (b) b.click();
+    return { toggle: b ? b.textContent : null, countdown: !!document.querySelector(".tx-countdown-banner") };
+  });
+  shown.toggle && shown.countdown
+    ? ok("a plan whose last revision holds the damaged diff " + JSON.stringify(diff) + " still opens in full (" + shown.toggle + ")")
+    : bad("a damaged revision diff " + JSON.stringify(diff) + " broke the plan screen: " + JSON.stringify(shown) + " " + opened);
+}
+
+// A delete that could not be saved says so and keeps the plan listed: it is
+// still on the device and would be back after a restart.
+await openFamilyExpanded(/1st Battalion/);
+await page.evaluate(() => {
+  const real = window.G.db.put;
+  window.__restorePut = () => { window.G.db.put = real; };
+  window.G.db.put = function (store, row) {
+    if (row && row.k === window.G.moiImport.PLANS_KEY) return Promise.reject(new Error("quota (planted)"));
+    return real.apply(this, arguments);
+  };
+  window.__toasts = [];
+  const t = window.G.util.toast;
+  window.G.util.toast = function (m) { window.__toasts.push(String(m)); return t.apply(this, arguments); };
+  [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Delete").click();
+});
+await until(page, () => !!document.querySelector('[role="dialog"] button, [role="alertdialog"] button'));
+await page.evaluate(() => {
+  const d = document.querySelector('[role="dialog"], [role="alertdialog"]');
+  [...d.querySelectorAll("button")].find((b) => b.textContent.trim() === "Delete").click();
+});
+await until(page, () => window.__toasts.length > 0);
+const failedDelete = await page.evaluate(async () => {
+  window.__restorePut();
+  const r = await window.G.db.get("kv", window.G.moiImport.PLANS_KEY);
+  return { toasts: window.__toasts, stored: r.v.length, cached: window.G.moiImport.cachedFamilies().length };
+});
+failedDelete.stored === 1 && failedDelete.cached === 1 && !failedDelete.toasts.some((t) => /plan deleted/i.test(t)) && failedDelete.toasts.some((t) => /couldn't|could not/i.test(t))
+  ? ok("a delete the device could not save says so and keeps the plan (\"" + failedDelete.toasts.join(" | ") + "\")")
+  : bad("a failed delete was reported as done: " + JSON.stringify(failedDelete));
+
+/* ========================================================================
+   (i) Council audit of the PR 212/214 review findings, through the real screens:
    a card two accepted citations share is counted once; a scenario-only citation
    builds; a revision keeps the due date it already had.
    ======================================================================== */
