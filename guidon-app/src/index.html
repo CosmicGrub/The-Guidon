@@ -9059,8 +9059,9 @@ window.G = window.G || {};
     // MOI Scope (ROADMAP 3g phase 2, MOI Import Phase 2): the Soldier's own
     // explicit "In Scope" opt-ins - an array of saved MOI plan FAMILY ids
     // (G.moiImport.PLANS_KEY families, src/app-modules/moi-import.js) whose
-    // topics/board categories should narrow store.boardQuestions()/
-    // store.doctrine(). Off (empty) by default for every family, the same
+    // topics/board categories should narrow the Board Drill and Doctrine
+    // screens (store.moiScope() - never the store's own lists). Off (empty)
+    // by default for every family, the same
     // hidden-by-default precedent mosOptIn just above establishes for MOS
     // Decks - see 00-mos-decks-core.js's own header comment for why a
     // narrowing opt-in defaults off rather than on. Per-family, not a single
@@ -9325,27 +9326,22 @@ window.G = window.G || {};
     } catch (e) { /* non-fatal: app still boots fine without migration */ }
   }
 
-  // MOI Scope (ROADMAP 3g phase 2, MOI Import Phase 2): narrows
-  // store.boardQuestions()/store.doctrine() to the topics/board categories
-  // of whichever saved MOI plan families the Soldier has opted "In Scope"
-  // (Settings -> Study Preferences -> MOI Plans, or the plan's own card/
-  // detail view - G.moiImport, src/app-modules/moi-import.js). Feature-
-  // detected exactly like G.mosDecks is inside boardQuestions() below: a
-  // missing G.moiImport (stand-in/corrupted build) fails OPEN to "no
-  // filtering," never throws and never hides content nobody asked to hide.
-  // moiScopeOptIns() returns a SORTED copy so it can double as a stable
-  // cache-key component (join order must never cause a spurious cache miss
-  // - the same reasoning activeMos.join(",") already relies on for MOS).
-  function moiScopeOptIns() {
-    const s = state.settings;
-    return (Array.isArray(s.moiScopeFamilies) ? s.moiScopeFamilies.slice() : []).sort();
-  }
+  // MOI Scope (ROADMAP 3g phase 2): what the saved MOI plans the Soldier has
+  // switched "In Scope" (Settings -> Study Preferences -> MOI Plans, or the
+  // plan's own card - G.moiImport, src/app-modules/moi-import.js) ask for.
+  // null = no narrowing: nothing switched on, or no saved plan behind what is.
+  // Computed on each call from the current plan list, never memoized, so a
+  // re-imported or deleted plan takes effect on the very next draw. Read by
+  // store.moiScope() below, the only consumer.
   function moiScopeFocus() {
     if (!G.moiImport || !G.moiImport.activeFocusSet) return null;
-    const optedIn = moiScopeOptIns();
-    if (!optedIn.length) return null;
+    const on = Array.isArray(state.settings.moiScopeFamilies) ? state.settings.moiScopeFamilies : [];
+    if (!on.length) return null;
     const families = G.moiImport.cachedFamilies ? G.moiImport.cachedFamilies() : [];
-    return G.moiImport.activeFocusSet(families, optedIn);
+    const focus = G.moiImport.activeFocusSet(families, on);
+    if (!focus) return null;
+    focus.names = families.filter((f) => f && on.indexOf(f.id) !== -1).map((f) => (f.current && f.current.name) || "your MOI");
+    return focus;
   }
 
   // ---- authored scenarios saved in an OLDER shape ---------------------------
@@ -9423,16 +9419,12 @@ window.G = window.G || {};
       state.userScenarios = readableScenarios(await db.allUserScenarios());
       // MOI Scope (ROADMAP 3g phase 2): warms G.moiImport's own family
       // cache here, mirroring loadContent()'s role just above for
-      // state.seed - boardQuestions()/doctrine() read
-      // G.moiImport.cachedFamilies() SYNCHRONOUSLY mid-render (see their
-      // own comments) and must never see a stale-empty cache just because
-      // #/moi hasn't rendered yet this session. Without this, a Soldier who
-      // opted a plan "In Scope" in an earlier session and goes straight to
-      // #/board on a fresh launch would see the pool silently narrow to
-      // NOTHING (an empty cached-families list still "matches" a non-empty
-      // opt-in array by finding zero families, not by failing open) -
-      // exactly the ambiguous-empty-set risk activeFocusSet()'s own comment
-      // warns against. app-modules/*.js (moi-import.js included) load
+      // state.seed - store.moiScope() reads G.moiImport.cachedFamilies()
+      // SYNCHRONOUSLY mid-render and must not see an empty cache just because
+      // #/moi hasn't rendered yet this session: a plan switched "In Scope" in an
+      // earlier session would then not narrow anything until #/moi was opened.
+      // This is also where a plan from the older single-plan storage is folded
+      // in. app-modules/*.js (moi-import.js included) load
       // before this file's own app.start() runs (tools/build.mjs splices
       // them in right before </body>, and app.start() only fires on
       // DOMContentLoaded - see index.html's own closing script), so
@@ -9527,11 +9519,7 @@ window.G = window.G || {};
       // unconditional hashchange->route() path before then would cache an
       // empty base list under this key FOREVER, with nothing to ever
       // invalidate it once real content actually loaded.
-      // MOI Scope (ROADMAP 3g phase 2): same cache-key extension as
-      // boardQuestions()'s own moiScopeIds just above - folded in here too
-      // so a Settings/plan-card opt-in toggle invalidates this base cache.
-      const moiScopeIds = moiScopeOptIns();
-      const baseKey = (s.tierFilter || "all") + "|" + !!s.showInTransition + "|" + !!s.showCommunity + "|" + !!state.seed.doctrine + "|" + moiScopeIds.join(",");
+      const baseKey = (s.tierFilter || "all") + "|" + !!s.showInTransition + "|" + !!s.showCommunity + "|" + !!state.seed.doctrine;
       if (!state._doctrineBaseCache || state._doctrineBaseCache.key !== baseKey) {
         let base = (state.seed.doctrine && state.seed.doctrine.entries) || [];
         base = base.filter((d) => {
@@ -9540,11 +9528,6 @@ window.G = window.G || {};
           if (s.tierFilter !== "all" && d.tier && util.expandTierTokens(d.tier).indexOf(s.tierFilter) === -1) return false;
           return true;
         });
-        // MOI Scope filter - appended AFTER every existing filter above,
-        // matching boardQuestions()'s own placement/reasoning. null (no
-        // family opted in) is a no-op - see activeFocusSet()'s own comment.
-        const moiFocus = moiScopeFocus();
-        if (moiFocus) base = base.filter((d) => moiFocus.topics.has(d.topic));
         state._doctrineBaseCache = { key: baseKey, list: base };
       }
       let list = state._doctrineBaseCache.list;
@@ -9813,22 +9796,11 @@ window.G = window.G || {};
       const prof = (window.G && G.profile && G.profile.cached) ? G.profile.cached() : null;
       const myMos = (G.mosDecks && G.mosDecks.normalize) ? G.mosDecks.normalize(prof && prof.mos) : String((prof && prof.mos) || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
       const activeMos = (G.mosDecks && G.mosDecks.activeCodes) ? G.mosDecks.activeCodes(prof) : [];
-      // MOI Scope (ROADMAP 3g phase 2): folded into the cache key the same
-      // way activeMos is just above - a Settings/plan-card opt-in toggle
-      // must invalidate this memo exactly like flipping a MOS opt-in does.
-      const moiScopeIds = moiScopeOptIns();
-      const key = (s.tierFilter || "all") + "|" + !!state.seed.board + "|" + myMos + "|" + activeMos.join(",") + "|" + moiScopeIds.join(",");
+      const key = (s.tierFilter || "all") + "|" + !!state.seed.board + "|" + myMos + "|" + activeMos.join(",");
       if (state._boardQuestionsCache && state._boardQuestionsCache.key === key) return state._boardQuestionsCache.list;
       let list = (state.seed.board && state.seed.board.questions) || [];
       if (s.tierFilter !== "all") list = list.filter((q) => !q.tier || util.expandTierTokens(q.tier).indexOf(s.tierFilter) !== -1);
       list = list.filter((q) => !Array.isArray(q.mos) || !q.mos.length || q.mos.some((m) => activeMos.indexOf((G.mosDecks && G.mosDecks.normalize) ? G.mosDecks.normalize(m) : String(m).toUpperCase()) !== -1));
-      // MOI Scope filter - appended AFTER every existing filter above, per
-      // this feature's own design: it narrows an already-eligible pool, it
-      // never re-includes something tier/MOS already excluded. null (no
-      // family opted in) is a no-op, never an empty-set false narrowing -
-      // see activeFocusSet()'s own comment on why that distinction matters.
-      const moiFocus = moiScopeFocus();
-      if (moiFocus) list = list.filter((q) => moiFocus.boardCategories.has(q.category));
       state._boardQuestionsCache = { key, list };
       return list;
     },
@@ -9845,7 +9817,7 @@ window.G = window.G || {};
     // of them by accident. With no unit deck switched on this returns the very
     // same array boardQuestions() does, so nothing changes for a Soldier who has
     // never added one. A unit card carries no tier, MOS or pillar, so the tier,
-    // MOS and MOI-scope narrowing above cannot touch it: a deck the Soldier has
+    // MOS and MOI-scope narrowing cannot touch it: a deck the Soldier has
     // switched on is always in their pool, and switching it off is the one way
     // to hide it. Memoized on the identity of the base list and the deck revision.
     studyQuestions() {
@@ -9858,6 +9830,23 @@ window.G = window.G || {};
       const list = base.concat(unit);
       state._studyQuestionsCache = { base, rev, list };
       return list;
+    },
+    // MOI Scope for ONE screen: kind "board" (Board Drill) or "doctrine"
+    // (Doctrine), the two screens the switch names. Returns null when that
+    // screen is not narrowed, else { names, keep(item) }. Deliberately not
+    // applied inside boardQuestions()/doctrine(): those feed Quiz, Mock Board,
+    // Rapid Fire, Readiness, search, study rooms and the Content integrity
+    // check, none of which the switch says it touches. A plan with nothing for
+    // this screen (all doctrine, or all board cards) leaves the screen whole
+    // rather than empty. A unit deck's cards are the Soldier's own choice and
+    // always stay.
+    moiScope(kind) {
+      const focus = moiScopeFocus();
+      if (!focus) return null;
+      const board = kind === "board";
+      const wanted = board ? (q) => focus.boardCategories.has(q.category) : (d) => focus.topics.has(d.topic);
+      if (!(board ? this.boardQuestions() : this.doctrine("")).some(wanted)) return null;
+      return { names: focus.names, keep: board ? (q) => !!q.unitDeck || wanted(q) : wanted };
     },
     pointsRules() { return state.seed.points || { categories: [], totalMax: 800 }; },
 
@@ -11869,7 +11858,21 @@ window.G = window.G || {};
     // studyQuestions(): the shipped board bank plus the cards of any unit deck the
     // Soldier has switched on (each labeled "Unit deck: <name>" on its face). With no
     // unit deck on, this is the same array boardQuestions() returns.
-    const all = store.studyQuestions();
+    const everyCard = store.studyQuestions();
+    // MOI Scope narrows this screen, with one limit: a "Study <category/pillar/
+    // MOS>" button on another screen names cards the Soldier asked for, so when
+    // none of them are in the plan this visit uses the full deck (the banner
+    // below says so).
+    const moiScope = store.moiScope("board");
+    const inScope = moiScope ? everyCard.filter(moiScope.keep) : everyCard;
+    const linkMos = G.board._filterMos ? ((G.mosDecks && G.mosDecks.normalize) ? G.mosDecks.normalize(G.board._filterMos) : String(G.board._filterMos).toUpperCase()) : "";
+    const linkWants = [
+      G.board._filterCat && ((q) => q.category === G.board._filterCat),
+      G.board._filterPillar && ((q) => q.pillar === G.board._filterPillar),
+      linkMos && ((q) => Array.isArray(q.mos) && q.mos.some((m) => ((G.mosDecks && G.mosDecks.normalize) ? G.mosDecks.normalize(m) : String(m).toUpperCase()) === linkMos)),
+    ].filter(Boolean);
+    const moiScopeAside = !!moiScope && linkWants.some((want) => everyCard.some(want) && !inScope.some(want));
+    const all = moiScopeAside ? everyCard : inScope;
     const categories = ["All", ...Array.from(new Set(all.map((q) => q.category)))];
     // Filter consolidation (board section reorganization): category used to
     // be a real <select> (catSel) because catList/catChipBar/catSel each grew
@@ -13784,16 +13787,12 @@ window.G = window.G || {};
     // this banner exists to prevent. No dismiss control: it goes away on
     // its own the moment every opted-in family is turned back off, or the
     // Soldier navigates to a different screen - never an intrusive modal.
-    const moiScopeIds = store.settings().moiScopeFamilies || [];
-    if (moiScopeIds.length && G.moiImport && G.moiImport.cachedFamilies) {
-      const scopedNames = G.moiImport.cachedFamilies()
-        .filter((f) => moiScopeIds.indexOf(f.id) !== -1)
-        .map((f) => (f.current && f.current.name) || "your MOI");
-      if (scopedNames.length) {
-        drillDetail.appendChild(el("div.panel.moi-scope-banner", { style: "margin-bottom:8px" }, [
-          el("span", { text: "Narrowed to your MOI: " + scopedNames.join(", ") + ". Turn this off in Settings → Study Preferences → MOI Plans, or from the plan itself." }),
-        ]));
-      }
+    if (moiScope) {
+      drillDetail.appendChild(el("div.panel.moi-scope-banner", { style: "margin-bottom:8px" }, [
+        el("span", { text: moiScopeAside
+          ? "Showing the full deck: what that link is about is not in your MOI plan (" + moiScope.names.join(", ") + "). Open Board Drill again to go back to your plan."
+          : "Narrowed to your MOI: " + moiScope.names.join(", ") + ". Turn this off in Settings → Study Preferences → MOI Plans, or from the plan itself." }),
+      ]));
     }
     filtersFoldBody.appendChild(pillarChipBar);
     filtersFoldBody.appendChild(catChipBar);
@@ -13810,7 +13809,7 @@ window.G = window.G || {};
         // of one transaction per db.del() call (task #229).
         // The shipped board questions only. A unit deck's own progress is reset (or
         // kept when the deck is removed) from Settings -> Study Preferences -> Unit decks.
-        await db.delMany("kv", all.filter((q) => !q.unitDeck).map((q) => srsKey(q.id)));
+        await db.delMany("kv", everyCard.filter((q) => !q.unitDeck).map((q) => srsKey(q.id)));
         util.toast("Schedule reset.");
         build();
       } }),
@@ -31746,7 +31745,11 @@ window.G = window.G || {};
     // own null-is-valid state needs (comment above) - Detach really
     // deletes this row (G.db.del), it never nulls it.
     "guidon:leader:roster:moi:v1": function (v) {
+      // "Exactly" is checked: a row carrying anything more (topics, citations,
+      // coverage) is refused, not stored with the extra data still in it.
+      var FIVE = ["name", "importedAt", "dueDate", "topicCount", "savedAt"];
       return v && typeof v === "object" && !Array.isArray(v) &&
+        Object.keys(v).every(function (k) { return FIVE.indexOf(k) !== -1; }) &&
         typeof v.name === "string" &&
         (v.importedAt == null || typeof v.importedAt === "number") &&
         typeof v.dueDate === "string" &&
@@ -33092,6 +33095,31 @@ window.G = window.G || {};
       }
     } catch (e) {}
   }
+  // Moves or drops managed rows by their source, in one write. fn(source) gets
+  // each stamped row's source and returns the source it should have now, or null
+  // to drop the row (its scheduled notification is cancelled too). For a caller
+  // whose sources carry a position - the squad roster's "leader-moi:<n>" - when
+  // that list changes shape. A moved row keeps its id, so its notification does
+  // not have to be scheduled again.
+  async function remapManaged(fn) {
+    var dropped = [];
+    try {
+      await _serialize(async function () {
+        var list = await load(), changed = false;
+        var next = list.filter(function (r) {
+          if (!r || typeof r !== "object" || !r.source) return true;
+          var to = fn(r.source);
+          if (to === null) { dropped.push(r.id); changed = true; return false; }
+          if (typeof to === "string" && to !== r.source) { r.source = to; changed = true; }
+          return true;
+        });
+        if (changed) await save(next);
+      });
+    } catch (e) { return; }
+    for (var i = 0; i < dropped.length; i++) {
+      try { if (G.notify && G.notify.cancelForReminder) await G.notify.cancelForReminder(dropped[i]); } catch (e) {}
+    }
+  }
   async function remove(id) {
     return _serialize(async function () {
       var list = dropExpired(await load());
@@ -33584,7 +33612,7 @@ window.G = window.G || {};
     KINDS: KINDS,
     MAX: MAX_REMINDERS,
     load: load, add: add, remove: remove, bucket: bucket,
-    addManaged: addManaged, clearManagedFor: clearManagedFor, stampLeaderLegacy: stampLeaderLegacy,
+    addManaged: addManaged, clearManagedFor: clearManagedFor, remapManaged: remapManaged, stampLeaderLegacy: stampLeaderLegacy,
     renderStrip: renderStrip, renderEditor: renderEditor,
     buildIcs: buildIcs,
     _icsFold: icsFold, _icsEscape: icsEscape, // exported for tests
@@ -39203,25 +39231,27 @@ window.G = window.G || {};
       mount.appendChild(el("p.hint", { text: stampParts.join(" · ") }));
     }
 
+    const moiScope = store.moiScope("doctrine");
+    // Same rule as Board Drill: a link to a passage the plan does not cover
+    // still has to open that passage, so this visit is not narrowed.
+    const seedHits = moiScope && views._doctrineSeed ? store.doctrine(views._doctrineSeed) : [];
+    const moiScopeAside = seedHits.length > 0 && !seedHits.some(moiScope.keep);
+    const entriesFor = (q) => (moiScope && !moiScopeAside) ? store.doctrine(q).filter(moiScope.keep) : store.doctrine(q);
     // MOI Scope (ROADMAP 3g phase 2, MOI Import Phase 2): identical
     // persistent banner to Board Drill's own (see renderDrill's block,
     // index.html, for the full reasoning) - a separate copy, not a shared
     // function, because this view lives in its own module IIFE with no
     // shared lexical scope to renderDrill's.
-    const moiScopeIds = store.settings().moiScopeFamilies || [];
-    if (moiScopeIds.length && G.moiImport && G.moiImport.cachedFamilies) {
-      const scopedNames = G.moiImport.cachedFamilies()
-        .filter((f) => moiScopeIds.indexOf(f.id) !== -1)
-        .map((f) => (f.current && f.current.name) || "your MOI");
-      if (scopedNames.length) {
-        mount.appendChild(el("div.panel.moi-scope-banner", { style: "margin-bottom:10px" }, [
-          el("span", { text: "Narrowed to your MOI: " + scopedNames.join(", ") + ". Turn this off in Settings → Study Preferences → MOI Plans, or from the plan itself." }),
-        ]));
-      }
+    if (moiScope) {
+      mount.appendChild(el("div.panel.moi-scope-banner", { style: "margin-bottom:10px" }, [
+        el("span", { text: moiScopeAside
+          ? "Showing all doctrine: what that link is about is not in your MOI plan (" + moiScope.names.join(", ") + "). Open Doctrine again to go back to your plan."
+          : "Narrowed to your MOI: " + moiScope.names.join(", ") + ". Turn this off in Settings → Study Preferences → MOI Plans, or from the plan itself." }),
+      ]));
     }
 
     // ── Topic filter chips ─────────────────────────────────────────────────
-    const allEntries = store.doctrine("");
+    const allEntries = entriesFor("");
     const topicCounts = {};
     allEntries.forEach((e) => { const t = e.topic || "Other"; topicCounts[t] = (topicCounts[t]||0)+1; });
     const sortedTopics = Object.entries(topicCounts).filter(([,n]) => n >= 2)
@@ -39260,7 +39290,7 @@ window.G = window.G || {};
       placeholder: "Search doctrine (e.g., 'values', 'counseling', 'promotion')…",
       "aria-label": "Search doctrine" });
     const printBtn = el("button.btn.ghost.sm.no-print", { text: "Print", onclick: () => {
-      let list = store.doctrine(search.value.trim());
+      let list = entriesFor(search.value.trim());
       if (activeDocTopic) list = list.filter((d) => d.topic === activeDocTopic);
       const html = list.map((d) =>
         "<div style='break-inside:avoid;margin-bottom:16px;border-left:3px solid #aaa;padding-left:10px'>" +
@@ -39370,7 +39400,7 @@ window.G = window.G || {};
     function draw() {
       util.clear(results);
       util.clear(entryList);
-      let list = store.doctrine(search.value.trim());
+      let list = entriesFor(search.value.trim());
       if (activeDocTopic) list = list.filter((d) => d.topic === activeDocTopic);
       if (!list.length) {
         results.appendChild(el("div.empty", {
