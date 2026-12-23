@@ -96,13 +96,25 @@ if (isMain) {
     const anchors = readAnchors(root);
     const v = (anchors.find((a) => a.id === "package.json").found[0] || {}).value;
     let off = 0;
-    for (const a of anchors) for (const f of a.found) {
-      const want = a.kind === "code" ? String(androidVersionCode(v)) : a.kind === "build" ? f.value : v;
-      const good = f.value === want;
-      if (!good) off++;
-      console.log(`  ${good ? "ok " : "OFF"}  ${a.file}:${f.line}  ${a.id} = ${f.value}${good ? "" : `   (expected ${want})`}`);
+    for (const a of anchors) {
+      if (a.missingFile || (!a.optional && a.found.length !== a.expectedCount)) {
+        if (a.optional) continue;
+        off++;
+        console.log(`  OFF  ${a.file}  ${a.id}: ${a.missingFile ? "the file is missing" : `found ${a.found.length} value(s), expected ${a.expectedCount}`}`);
+      }
+      // The iOS build number is a counter package.json cannot predict, so its
+      // places are held to each other: the highest one is the expected value
+      // (a build number only ever goes up).
+      const nums = a.found.map((f) => f.value).filter((x) => /^\d+$/.test(x)).map(Number);
+      const build = nums.length ? String(Math.max(...nums)) : "a whole number";
+      for (const f of a.found) {
+        const want = a.kind === "code" ? String(androidVersionCode(v)) : a.kind === "build" ? build : v;
+        const good = f.value === want;
+        if (!good) off++;
+        console.log(`  ${good ? "ok " : "OFF"}  ${a.file}:${f.line}  ${a.id} = ${f.value}${good ? "" : `   (expected ${want})`}`);
+      }
     }
-    console.log(off ? `\nbump-version --check: ${off} value(s) disagree with package.json ${v}` : `\nbump-version --check: every value agrees on ${v}`);
+    console.log(off ? `\nbump-version --check: ${off} value(s) wrong, missing or not agreeing (package.json is ${v})` : `\nbump-version --check: every value agrees on ${v}`);
     process.exit(off ? 1 : 0);
   }
   const skip = new Set(["--root", "--ios-build"]);
