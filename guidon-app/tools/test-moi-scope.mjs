@@ -38,7 +38,7 @@
  *     own toggle, Settings' mirrored checkbox), never stub the thing under
  *     test.
  */
-import { bootApp, check, finish, waitForRoute, until, expectNoConsoleNoise, waitForBoot, PERSONAL_PROFILE } from "./testkit.mjs";
+import { bootApp, check, finish, waitForRoute, until, clickWhenStable, expectNoConsoleNoise, waitForBoot, PERSONAL_PROFILE } from "./testkit.mjs";
 
 // Not exported by G.moiImport (only KEY/PLANS_KEY/diffPlans/render/the pure
 // matching functions/the Part E scope API are - see its own export table) -
@@ -106,18 +106,19 @@ const fixtures = await page.evaluate(() => {
   }
   const entries = Array.from(seen.values());
 
-  // A genuinely disjoint pair: no shared topic, no shared board category
-  // (build() always assigns topicLinks[t].boardCategory = m.boardCategories[0]
-  // for every topic under one citation, so comparing just index 0 is what
-  // the persisted family objects actually carry).
+  // A genuinely disjoint pair: no shared topic, no shared board category -
+  // across EVERY category each citation matches, not just the first. Family A
+  // is a citation with several categories, so a scope that kept only one of
+  // them (the bug this fixture used to encode) cannot pass.
   let mA = null, mB = null;
   outer:
   for (let i = 0; i < entries.length; i++) {
+    if (entries[i].boardCategories.length < 2) continue;
     for (let j = 0; j < entries.length; j++) {
       if (i === j) continue;
       const a = entries[i], b = entries[j];
       const topicOverlap = a.topics.some((t) => b.topics.includes(t));
-      const catOverlap = a.boardCategories[0] === b.boardCategories[0];
+      const catOverlap = a.boardCategories.some((c) => b.boardCategories.includes(c));
       if (!topicOverlap && !catOverlap) { mA = a; mB = b; break outer; }
     }
   }
@@ -141,29 +142,26 @@ const fixtures = await page.evaluate(() => {
   const famA = familyFromMatch("moi-scope-fixture-a", "Board A Study Plan", mA);
   const famB = familyFromMatch("moi-scope-fixture-b", "Board B Study Plan", mB);
 
-  function pools(fam) {
+  function pools(fam, m) {
     if (!fam) return null;
-    const cats = new Set(Object.values(fam.current.topicLinks).map((l) => l.boardCategory).filter(Boolean));
+    const cats = new Set(m.boardCategories);
     const topics = new Set(fam.current.topics);
     return {
       board: board.filter((q) => cats.has(q.category)).length,
       doctrine: doctrineList.filter((d) => topics.has(d.topic)).length,
     };
   }
-  const expA = pools(famA), expB = pools(famB);
+  const expA = pools(famA, mA), expB = pools(famB, mB);
   let expUnion = null;
   if (famA && famB) {
-    const cats = new Set([].concat(
-      Object.values(famA.current.topicLinks).map((l) => l.boardCategory),
-      Object.values(famB.current.topicLinks).map((l) => l.boardCategory)
-    ).filter(Boolean));
+    const cats = new Set(mA.boardCategories.concat(mB.boardCategories));
     const topics = new Set(famA.current.topics.concat(famB.current.topics));
     expUnion = {
       board: board.filter((q) => cats.has(q.category)).length,
       doctrine: doctrineList.filter((d) => topics.has(d.topic)).length,
     };
   }
-  return { famA, famB, expA, expB, expUnion, totalBoard: board.length, totalDoctrine: doctrineList.length, candidateCount: entries.length, plansKey: M.PLANS_KEY };
+  return { famA, famB, expA, expB, expUnion, totalBoard: board.length, totalDoctrine: doctrineList.length, catsA: mA && mA.boardCategories, catsB: mB && mB.boardCategories, candidateCount: entries.length, plansKey: M.PLANS_KEY };
 });
 
 check(!!(fixtures.famA && fixtures.famB), "found two genuinely disjoint real citations to build plan-family fixtures from",
@@ -180,6 +178,14 @@ check(fixtures.expUnion && fixtures.expUnion.board === fixtures.expA.board + fix
 check(fixtures.expUnion && fixtures.expUnion.doctrine === fixtures.expA.doctrine + fixtures.expB.doctrine,
   `...and the same for the doctrine pools (${fixtures.expUnion && fixtures.expUnion.doctrine} = ${fixtures.expA.doctrine} + ${fixtures.expB.doctrine})`,
   () => JSON.stringify(fixtures.expUnion));
+
+// What the two narrowed SCREENS hold, read off the screens themselves: Board
+// Drill's own category list (resolved to cards), and Doctrine's entry count.
+const drillPool = () => page.evaluate(() => {
+  const cats = new Set([...document.querySelectorAll('[aria-label="Jump to category"] .ldr-name')].map((n) => n.textContent));
+  return window.G.store.boardQuestions().filter((q) => cats.has(q.category)).length;
+});
+const doctrinePool = () => page.evaluate(() => parseInt((document.querySelector("#route .search-count") || {}).textContent, 10));
 
 const famAName = fixtures.famA.current.name;
 const famBName = fixtures.famB.current.name;
@@ -228,16 +234,33 @@ const optedInAfterCardClick = await page.evaluate(() => window.G.moiImport.inSco
 check(optedInAfterCardClick.indexOf(fixtures.famA.id) !== -1, "checking the card's box calls G.moiImport.setInScope(familyId, true)", () => JSON.stringify(optedInAfterCardClick));
 
 await waitForRoute(page, "#/board", { ready: ".qz-front .qz-prompt" });
-const boardAfterA = await page.evaluate(() => window.G.store.boardQuestions().length);
+const boardAfterA = await drillPool();
 check(boardAfterA === fixtures.expA.board, `#/board's pool narrows to exactly family A's ${fixtures.expA.board} board-category-matched cards`, () => `got ${boardAfterA}`);
 const bannerA = await page.evaluate(() => { const b = document.querySelector(".moi-scope-banner"); return b ? b.textContent : null; });
 check(!!(bannerA && bannerA.includes(famAName)), "a visible, honest banner names the active MOI scope on #/board", () => "banner text: " + JSON.stringify(bannerA));
 
 await waitForRoute(page, "#/doctrine", { ready: "input[aria-label=\"Search doctrine\"]" });
-const doctrineAfterA = await page.evaluate(() => window.G.store.doctrine("").length);
+const doctrineAfterA = await doctrinePool();
 check(doctrineAfterA === fixtures.expA.doctrine, `#/doctrine's pool narrows to exactly family A's ${fixtures.expA.doctrine} topic-matched entries`, () => `got ${doctrineAfterA}`);
 const bannerADoc = await page.evaluate(() => { const b = document.querySelector(".moi-scope-banner"); return b ? b.textContent : null; });
 check(!!(bannerADoc && bannerADoc.includes(famAName)), "...and the same honest banner appears on #/doctrine", () => "banner text: " + JSON.stringify(bannerADoc));
+
+/* The switch names two screens, so only those two change: the lists every other
+   tool reads (Quiz, Mock Board, Rapid Fire, Readiness, search, study rooms, the
+   Content integrity check) stay whole while a plan is in scope. */
+const sharedLists = await page.evaluate(() => ({ board: window.G.store.boardQuestions().length, doctrine: window.G.store.doctrine("").length }));
+check(sharedLists.board === fixtures.totalBoard && sharedLists.doctrine === fixtures.totalDoctrine,
+  "with a plan in scope, the app-wide question and doctrine lists are still complete - only Board Drill and Doctrine are narrowed", () => JSON.stringify(sharedLists));
+
+// A "Study <category>" link to a category the plan does not have opens that category, and says so.
+await page.evaluate((cat) => { window.G.board._filterCat = cat; }, fixtures.catsB[0]);
+await waitForRoute(page, "#/board", { ready: ".qz-front .qz-prompt" });
+const linkedOut = await page.evaluate(() => ({
+  active: (document.querySelector('[aria-label="Jump to category"] .list-detail-row.active .ldr-name') || {}).textContent,
+  banner: (document.querySelector(".moi-scope-banner") || {}).textContent || "",
+}));
+check(linkedOut.active === fixtures.catsB[0] && /not in your MOI plan/.test(linkedOut.banner),
+  "a link to a category outside the plan still opens that category, with a banner that says the deck is not narrowed this time", () => JSON.stringify(linkedOut));
 
 /* ------------------------------------------------------------------------
    (3) Settings' mirrored list is in sync with the in-route toggle, and
@@ -255,13 +278,13 @@ await clickCheckbox(settingsCbB);
 await until(page, (id) => (window.G.moiImport.inScopeIds() || []).indexOf(id) !== -1, fixtures.famB.id);
 
 await waitForRoute(page, "#/board", { ready: ".qz-front .qz-prompt" });
-const boardUnion = await page.evaluate(() => window.G.store.boardQuestions().length);
+const boardUnion = await drillPool();
 check(boardUnion === fixtures.expUnion.board, `opting a SECOND family in from Settings EXPANDS #/board's pool to the union (${fixtures.expUnion.board}), not a replacement`, () => `got ${boardUnion} (family A alone was ${fixtures.expA.board}, family B alone would be ${fixtures.expB.board})`);
 const bannerUnion = await page.evaluate(() => { const b = document.querySelector(".moi-scope-banner"); return b ? b.textContent : null; });
 check(!!(bannerUnion && bannerUnion.includes(famAName) && bannerUnion.includes(famBName)), "the banner now names BOTH opted-in plans", () => "banner text: " + JSON.stringify(bannerUnion));
 
 await waitForRoute(page, "#/doctrine", { ready: "input[aria-label=\"Search doctrine\"]" });
-const doctrineUnion = await page.evaluate(() => window.G.store.doctrine("").length);
+const doctrineUnion = await doctrinePool();
 check(doctrineUnion === fixtures.expUnion.doctrine, `...and #/doctrine's pool expands to the union too (${fixtures.expUnion.doctrine})`, () => `got ${doctrineUnion}`);
 
 /* ------------------------------------------------------------------------
@@ -300,13 +323,13 @@ const optedInAfterBothOff = await page.evaluate(() => window.G.moiImport.inScope
 check(Array.isArray(optedInAfterBothOff) && optedInAfterBothOff.length === 0, "unchecking both families' toggles leaves moiScopeFamilies empty again", () => JSON.stringify(optedInAfterBothOff));
 
 await waitForRoute(page, "#/board", { ready: ".qz-front .qz-prompt" });
-const boardRestored = await page.evaluate(() => window.G.store.boardQuestions().length);
+const boardRestored = await drillPool();
 check(boardRestored === fixtures.totalBoard, `opting every family back out restores the full ${fixtures.totalBoard}-card board corpus`, () => `got ${boardRestored}`);
 const bannerGoneBoard = await page.evaluate(() => !document.querySelector(".moi-scope-banner"));
 check(bannerGoneBoard, "the narrowed-pool banner disappears from #/board once every family is opted out", "the .moi-scope-banner is still present with nothing opted in");
 
 await waitForRoute(page, "#/doctrine", { ready: "input[aria-label=\"Search doctrine\"]" });
-const doctrineRestored = await page.evaluate(() => window.G.store.doctrine("").length);
+const doctrineRestored = await doctrinePool();
 check(doctrineRestored === fixtures.totalDoctrine, `...and the full ${fixtures.totalDoctrine}-entry doctrine corpus`, () => `got ${doctrineRestored}`);
 const bannerGoneDoc = await page.evaluate(() => !document.querySelector(".moi-scope-banner"));
 check(bannerGoneDoc, "...and the banner disappears from #/doctrine too", "the .moi-scope-banner is still present on #/doctrine with nothing opted in");
@@ -322,6 +345,67 @@ const mosUnaffected = await page.evaluate(() => ({
 }));
 check(Array.isArray(mosUnaffected.mosOptedIn) && mosUnaffected.mosOptedIn.length === 0, "toggling MOI Scope opt-ins never touched G.mosDecks' own opt-in array", () => JSON.stringify(mosUnaffected.mosOptedIn));
 check(mosUnaffected.boardLen === fixtures.totalBoard, "the board pool is still the full corpus after every MOI Scope toggle exercised above - the two independent opt-in filters did not leave a stray narrowing behind", () => `got ${mosUnaffected.boardLen}`);
+
+/* ------------------------------------------------------------------------
+   (7) A plan that changes while it is in scope changes what the screens show at
+   once - same id, new contents, no reload (a re-imported revision).
+   ------------------------------------------------------------------------ */
+const openBoard = () => waitForRoute(page, "#/board", { ready: ".qz-front .qz-prompt", fresh: true });
+await page.evaluate((id) => window.G.moiImport.setInScope(id, true), fixtures.famA.id);
+await openBoard();
+check((await drillPool()) === fixtures.expA.board, "family A back in scope before it is revised");
+await page.evaluate(async ({ famA, famB, plansKey }) => {
+  await window.G.db.put("kv", { k: plansKey, v: [Object.assign({}, famA, { current: Object.assign({}, famB.current, { name: famA.current.name }) }), famB] });
+}, { famA: fixtures.famA, famB: fixtures.famB, plansKey: fixtures.plansKey });
+await waitForRoute(page, "#/moi", { ready: ".card-results-grid", fresh: true }); // #/moi re-reads the saved plans
+await openBoard();
+const boardRevised = await drillPool();
+check(boardRevised === fixtures.expB.board, `after the in-scope plan is revised, Board Drill serves the NEW assignment (${fixtures.expB.board} cards), not the old one`, () => `got ${boardRevised} (old assignment: ${fixtures.expA.board})`);
+
+/* ------------------------------------------------------------------------
+   (8) Deleting an in-scope plan takes its opt-in with it, and an opt-in whose
+   plan is missing for any other reason (a restored backup, the 20-plan cap)
+   never empties the two screens.
+   ------------------------------------------------------------------------ */
+await waitForRoute(page, "#/moi", { ready: ".card-results-grid", fresh: true });
+await page.evaluate((name) => { [...document.querySelectorAll(".card-results-grid button")].find((b) => (b.textContent || "").includes(name)).click(); }, famAName);
+await clickWhenStable(page, page.locator("#route button", { hasText: /^Delete$/ }));
+await until(page, () => !!document.querySelector(".gm-back"));
+await clickWhenStable(page, page.locator(".gm-back button", { hasText: /^Delete$/ }));
+await until(page, (name) => { const g = document.querySelector(".card-results-grid"); return !!g && !g.textContent.includes(name); }, famAName);
+const optInsAfterDelete = await page.evaluate(() => window.G.moiImport.inScopeIds());
+check(optInsAfterDelete.length === 0, "deleting an in-scope plan also removes its opt-in from settings", () => JSON.stringify(optInsAfterDelete));
+
+await page.evaluate(() => window.G.store.setSetting("moiScopeFamilies", ["moi-no-such-plan"]));
+await openBoard();
+const boardOrphan = await drillPool();
+check(boardOrphan === fixtures.totalBoard, "an opt-in with no saved plan behind it leaves Board Drill whole", () => `got ${boardOrphan}`);
+await waitForRoute(page, "#/doctrine", { ready: 'input[aria-label="Search doctrine"]', fresh: true });
+const doctrineOrphan = await doctrinePool();
+check(doctrineOrphan === fixtures.totalDoctrine, "...and Doctrine too", () => `got ${doctrineOrphan}`);
+await page.evaluate(() => window.G.store.setSetting("moiScopeFamilies", []));
+
+/* ------------------------------------------------------------------------
+   (9) An unsaved preview cannot be put in scope: it has no switch, says it is
+   not saved for as long as it is up, and the setting refuses its id.
+   ------------------------------------------------------------------------ */
+await waitForRoute(page, "#/moi", { ready: ".card-results-grid", fresh: true });
+await clickWhenStable(page, page.locator("#route button", { hasText: "+ Import another MOI" }));
+await page.locator('textarea[aria-label="Paste MOI text"]').fill("Study AR 350-1 before the board.");
+await clickWhenStable(page, page.locator("#route button", { hasText: "Find my topics" }));
+await until(page, () => !!document.getElementById("moi-opt-save"));
+await page.locator("#moi-opt-save").uncheck();
+await clickWhenStable(page, page.locator("#route button", { hasText: /^Build/ }));
+await until(page, () => /Not saved/.test(document.getElementById("route").textContent));
+await clickWhenStable(page, page.locator("#route button", { hasText: "Hide details" }));
+await until(page, () => [...document.querySelectorAll("#route button")].some((b) => b.textContent.trim() === "View"));
+const preview = await page.evaluate(() => {
+  const r = document.getElementById("route");
+  return { switches: r.querySelectorAll('input[type="checkbox"]').length, del: [...r.querySelectorAll("button")].some((b) => b.textContent.trim() === "Delete"), warned: /Not saved/.test(r.textContent) };
+});
+check(preview.switches === 0 && !preview.del && preview.warned, "an unsaved preview offers no In Scope switch and no Delete, and still says it is not saved after its details are hidden", () => JSON.stringify(preview));
+const refused = await page.evaluate(() => { window.G.moiImport.setInScope("moi-unsaved-preview", true); return window.G.moiImport.inScopeIds(); });
+check(refused.length === 0, "the setting refuses the id of a plan that is not saved", () => JSON.stringify(refused));
 
 expectNoConsoleNoise(noise);
 await finish("MOI SCOPE");

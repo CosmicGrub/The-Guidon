@@ -61,7 +61,7 @@
 import { chromium } from "playwright";
 import { serve } from "./server.mjs";
 import { dismissOnboarding } from "./dismiss-onboarding.mjs";
-import { untilAsync } from "./testkit.mjs";
+import { untilAsync, until, clickWhenStable } from "./testkit.mjs";
 
 let fails = 0;
 const ok = (m) => console.log("  PASS  " + m);
@@ -333,6 +333,44 @@ JSON.stringify(ucmjNormCases.roundTripBare) === JSON.stringify({ pubType: "UCMJ"
 // the entry still exists and record whatever tier it actually resolves to
 // (never assumed - this app's own doc-ucmj-art92 entry is also cited by
 // other content packs, so its real tier may be fan-out, not unique). ----
+// Lettered articles, prose, and the OCR reading (council audit of PR 212's review findings).
+const ucmjHard = await page.evaluate(() => {
+  const M = window.G.moiImport, T = (s) => M.tokenizeCitations(s).join("|");
+  const typo = M.matchCitation("UCMJ Art 13B"), only = M.matchCitation("UCMJ Art 112a");
+  return {
+    slashLetter: T("UCMJ Art 92 / 112a"), slashB: T("UCMJ Art. 134 / 120b"),
+    b: M.normalizeCitation("UCMJ Article 120b"), g: M.normalizeCitation("UCMJ Art. 131g"), mid: M.normalizeCitation("UCMJ Art. 1B4"), oh: M.normalizeCitation("UCMJ Art. 12O"),
+    prose: T("UCMJ 2024 updates; UCMJ, 10 USC 801; UCMJ (2024)"), noSpace: T("UCMJ Art.92"), word: T("UCMJ Art. 92and"),
+    typo: { tier: typo.tier, normalized: typo.normalized },
+    only: { tier: only.tier, topics: only.topics, counts: only.counts, topicCounts: only.topicCounts, scenarioId: only.scenarioId },
+  };
+});
+ucmjHard.slashLetter === "UCMJ 92|UCMJ 112a" && ucmjHard.slashB === "UCMJ 134|UCMJ 120b"
+  ? ok("a slash-continued UCMJ article keeps its letter ('92 / 112a' -> 112a, never 112)")
+  : bad("slash-continued lettered articles: " + JSON.stringify([ucmjHard.slashLetter, ucmjHard.slashB]));
+ucmjHard.b.number === "120B" && !ucmjHard.b.glyphFolded && ucmjHard.g.number === "131G" && ucmjHard.mid.number === "184" && ucmjHard.oh.number === "120"
+  ? ok("120b and 131g are lettered articles, not 1208 and 1316; a B inside the number and a trailing O still fold")
+  : bad("B/G suffix vs OCR digit: " + JSON.stringify(ucmjHard));
+ucmjHard.typo.tier === "glyph-folded" && ucmjHard.typo.normalized === "UCMJ 138"
+  ? ok("'UCMJ Art 13B' (no article 13b in the library) is offered as 138 in Needs review, not accepted silently")
+  : bad("UCMJ 13B -> " + JSON.stringify(ucmjHard.typo));
+ucmjHard.prose === "" && ucmjHard.noSpace === "UCMJ 92" && ucmjHard.word === "UCMJ 92"
+  ? ok("numbers after a bare 'UCMJ' in prose are not articles; 'UCMJ Art.92' is")
+  : bad("UCMJ marker rule: " + JSON.stringify([ucmjHard.prose, ucmjHard.noSpace, ucmjHard.word]));
+ucmjHard.only.topics.length === 1 && ucmjHard.only.topicCounts[ucmjHard.only.topics[0]].doctrineCards === ucmjHard.only.counts.doctrineCards && !!ucmjHard.only.scenarioId
+  ? ok("a citation only a scenario carries (UCMJ 112a) still has a topic Build can include, and the scenario it came from")
+  : bad("scenario-only UCMJ match: " + JSON.stringify(ucmjHard.only));
+// One card is one card per citation, however many ways the card names it.
+const cardOnce = await page.evaluate(() => {
+  const reg = window.G.moiImport.buildCitationRegistry(), seed = window.G.store.seed();
+  const over = [];
+  const size = {};
+  seed.board.questions.forEach((q) => { size[q.category] = (size[q.category] || 0) + 1; });
+  reg.forEach((e, k) => e.topicCounts.forEach((c, t) => { if (c.selfCheckQuestions > (size[t] || 0)) over.push(k + " / " + t + ": " + c.selfCheckQuestions + " of " + (size[t] || 0)); }));
+  return over;
+});
+cardOnce.length === 0 ? ok("no citation claims more self-check questions in a category than the category has") : bad("cards counted more than once per citation: " + cardOnce.slice(0, 5).join("; "));
+
 const ucmjMatch = await page.evaluate(() => window.G.moiImport.matchCitation("UCMJ Art. 92"));
 (ucmjMatch.tier !== "unmatched" && ucmjMatch.normalized === "UCMJ 92" && ucmjMatch.counts && ucmjMatch.counts.doctrineCards > 0)
   ? ok("matchCitation('UCMJ Art. 92') resolves against the LIVE seed to tier '" + ucmjMatch.tier + "' (doc-ucmj-art92 confirmed still present, " + ucmjMatch.counts.doctrineCards + " doctrine card(s)/" + ucmjMatch.counts.selfCheckQuestions + " self-check question(s), topics: " + JSON.stringify(ucmjMatch.topics) + ")")
@@ -1222,6 +1260,61 @@ const finalMenuState = await page.evaluate(() => ({
 finalMenuState.cardCount === 1 && /1st Battalion/.test(finalMenuState.gridText)
   ? ok("Landing's menu now shows exactly 1 card, and it's Plan A")
   : bad("final menu state: " + JSON.stringify({ cardCount: finalMenuState.cardCount, gridText: finalMenuState.gridText.slice(0, 80) }));
+
+/* ========================================================================
+   (h) Council audit of the PR 212/214 review findings, through the real screens:
+   a card two accepted citations share is counted once; a scenario-only citation
+   builds; a revision keeps the due date it already had.
+   ======================================================================== */
+// The reload in section (b) reopened the welcome screen (a guest session saves
+// nothing); it has been covering this page since. Real clicks need it gone.
+await dismissOnboarding(page);
+await goToMoiMenu();
+async function importText(text) {
+  await until(page, () => !!document.querySelector("textarea"));
+  await page.fill("textarea", text);
+  await clickWhenStable(page, page.locator("#route button", { hasText: "Find my topics" }));
+  await until(page, () => !!document.getElementById("moi-opt-save"));
+}
+const currentPlans = () => page.evaluate(async () => (await window.G.db.get("kv", window.G.moiImport.PLANS_KEY)).v);
+await clickWhenStable(page, page.locator("#route button", { hasText: "+ Import another MOI" }));
+await importText("9th Battalion, 9th Infantry Regiment\nStudy UCMJ Art. 15 and AR 27-10.\nAlso UCMJ Art. 112a.");
+await page.fill("#moi-opt-duedate", "2027-03-01");
+await clickWhenStable(page, page.locator("#route button", { hasText: /^Build/ }));
+await untilAsync(page, async () => (await window.G.db.get("kv", window.G.moiImport.PLANS_KEY)).v.length === 2);
+const shared = (await currentPlans()).find((f) => /9th Battalion/.test(f.current.name));
+const expectOnce = await page.evaluate(() => {
+  const M = window.G.moiImport, seed = window.G.store.seed(), want = ["UCMJ 15", "AR 27-10"], out = {};
+  const hit = (s) => M.tokenizeCitations(s).some((t) => { const n = M.normalizeCitation(t); return want.includes(n.pubType + " " + n.number); });
+  const add = (t, k) => { (out[t] = out[t] || { doctrineCards: 0, selfCheckQuestions: 0 })[k]++; };
+  seed.doctrine.entries.forEach((d) => { if (hit((d.source || []).map((s) => s.pub).join("; ")) || hit(d.topic || "")) add(d.topic, "doctrineCards"); });
+  seed.board.questions.forEach((q) => { if (hit(window.G.board.sourceText(q)) || hit(q.category || "")) add(q.category, "selfCheckQuestions"); });
+  return out;
+});
+const covOff = Object.keys(expectOnce).filter((t) => JSON.stringify(shared.current.topicCoverage[t]) !== JSON.stringify(expectOnce[t]));
+Object.keys(expectOnce).length > 1 && covOff.length === 0
+  ? ok("a plan with UCMJ Art. 15 and AR 27-10 counts each card that cites both once (" + Object.keys(expectOnce).length + " topics checked against the seed)")
+  : bad("double-counted topics: " + covOff.map((t) => t + " got " + JSON.stringify(shared.current.topicCoverage[t]) + " want " + JSON.stringify(expectOnce[t])).join("; "));
+shared.current.topics.includes("UCMJ 112A")
+  ? ok("the scenario-only citation UCMJ 112a is in the built plan")
+  : bad("UCMJ 112a missing from the plan: " + JSON.stringify(shared.current.topics));
+const links112 = await page.evaluate(() => {
+  const row = [...document.querySelectorAll("#route .panel")].find((p) => { const c = p.querySelector(".ob-plan-cat"); return c && c.textContent === "UCMJ 112A"; });
+  return row ? [...row.querySelectorAll("button")].map((b) => b.textContent.trim()) : null;
+});
+links112 && links112.includes("Scenario →") && !links112.includes("Doctrine →")
+  ? ok("...and links to its scenario, not to a Doctrine search that would find nothing")
+  : bad("links on the UCMJ 112A row: " + JSON.stringify(links112));
+
+await clickWhenStable(page, page.locator("#route button", { hasText: "Re-import a revision" }));
+await importText("9th Battalion, 9th Infantry Regiment\nStudy AR 27-10 only.");
+const carriedDue = await page.evaluate(() => document.getElementById("moi-opt-duedate").value);
+await clickWhenStable(page, page.locator("#route button", { hasText: /^Build/ }));
+await untilAsync(page, async (id) => { const f = (await window.G.db.get("kv", window.G.moiImport.PLANS_KEY)).v.find((x) => x.id === id); return f.history.length === 1; }, shared.id);
+const revised = (await currentPlans()).find((f) => f.id === shared.id);
+carriedDue === "2027-03-01" && revised.current.dueDate === "2027-03-01"
+  ? ok("re-importing a revision starts from the plan's own due date, so an untouched deadline is kept")
+  : bad("due date after a revision: field " + JSON.stringify(carriedDue) + ", saved " + JSON.stringify(revised.current.dueDate));
 
 // cleanup - leaves guidon:moi:plan:v1 / guidon:moi:plans:v1 / the migration
 // flag as this suite found them (all empty/false), and clears the last

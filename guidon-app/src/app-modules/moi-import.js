@@ -86,8 +86,8 @@ window.G = window.G || {};
   // build()'s own save) - mirrors G.profile's own _cache/current()/cached()
   // split (index.html, grep "_cache = await loadProfile") so a SYNCHRONOUS
   // caller can read a same-boot-session-fresh answer with no async G.db
-  // call. store.boardQuestions()/store.doctrine() (index.html) are exactly
-  // that caller: they must read this mid-render, and app.start()'s own boot
+  // call. store.moiScope() (index.html) is exactly that
+  // caller: it must read this mid-render, and app.start()'s own boot
   // sequence (store.init(), index.html) also awaits currentFamilies() once
   // at boot so this cache is never cold just because #/moi hasn't rendered
   // yet this session - see that call site's own comment for why an empty
@@ -100,20 +100,52 @@ window.G = window.G || {};
   // own cached().
   function cachedFamilies() { return _familiesCache || []; }
   // Async populate, mirroring G.profile's own current(): returns the cache
-  // as-is if already populated this session (by this call, render()'s own
-  // load, or a write path above), otherwise does the one G.db read PLANS_KEY
-  // needs and populates it. Exists mainly for app.start()'s own boot-time
-  // warm call (index.html, store.init()) - see that call site's comment for
-  // why the cache must not stay cold just because #/moi hasn't rendered yet.
+  // as-is if already populated this session, otherwise loads it. Exists mainly
+  // for app.start()'s own boot-time warm call (index.html, store.init()).
   async function currentFamilies() {
-    if (_familiesCache !== null) return _familiesCache;
-    let list = [];
+    return _familiesCache !== null ? _familiesCache : loadFamilies();
+  }
+
+  // The one way to read the saved plans from the device: always a fresh read,
+  // folds in the legacy single-plan row the first time, and refreshes the
+  // cache. #/moi, the boot warm-up and the leader roster's Attach panel all
+  // come through here, so a plan saved before the multi-plan storage existed is
+  // visible to each of them whether or not #/moi has been opened since.
+  async function loadFamilies() {
+    let families = [];
     try {
       const r = await G.db.get("kv", PLANS_KEY);
-      list = (r && Array.isArray(r.v)) ? r.v : [];
-    } catch (e) { /* offline-safe, matches render()'s own G.db.get try/catch */ }
-    updateFamiliesCache(list);
-    return _familiesCache;
+      families = (r && Array.isArray(r.v)) ? r.v : [];
+    } catch (e) { updateFamiliesCache(families); return families; }
+    // One-time legacy migration: guidon:moi:plan:v1 -> one family. The flag is
+    // what stops a plan the Soldier deleted from coming back on a later boot.
+    if (!families.length) {
+      try {
+        if (!(await G.db.getSetting(LEGACY_MIGRATED_FLAG, false))) {
+          let legacyPlan = null;
+          try {
+            const lr = await G.db.get("kv", KEY);
+            legacyPlan = (lr && lr.v && typeof lr.v === "object") ? lr.v : null;
+          } catch (e) {}
+          const migrated = migratePlansArray(families, legacyPlan);
+          // Clear the legacy row and set the flag only once its data is safely
+          // in its new home (or there was none): a failed write must leave both
+          // the only copy and the chance to retry.
+          let writeOk = true;
+          if (migrated.length) {
+            try { await G.db.put("kv", { k: PLANS_KEY, v: migrated }); families = migrated; }
+            catch (e) { writeOk = false; }
+          }
+          if (writeOk) {
+            // Nulled, never deleted - see KV_VALIDATORS' own comment on this key.
+            try { await G.db.put("kv", { k: KEY, v: null }); } catch (e) {}
+            try { await G.db.setSetting(LEGACY_MIGRATED_FLAG, true); } catch (e) {}
+          }
+        }
+      } catch (e) { /* non-fatal: matches core's own migrateLegacyLocalStorage() try/catch */ }
+    }
+    updateFamiliesCache(families);
+    return families;
   }
 
   /* ======================================================================
@@ -152,7 +184,16 @@ window.G = window.G || {};
   // tokenizer only needs to recognize the SHAPE here; normalizeCitation
   // does the actual digit substitution, and only against a run this shape
   // already isolated - never against surrounding prose.
-  const NUM_LOOSE_SRC = "[0-9OoIiLlBbGg]+(?:[.\\-][0-9OoIiLlBbGg]+)*";
+  // A continuation segment that STARTS with a confusable letter must not run
+  // on into a word: "AR 600-20-Officer" is AR 600-20, not 600-20-0.
+  const NUM_LOOSE_SRC = "[0-9OoIiLlBbGg]+(?:[.\\-](?:[0-9][0-9OoIiLlBbGg]*|[OoIiLlBbGg][0-9OoIiLlBbGg]*(?![A-Za-z])))*";
+
+  // Published citations and PDF text layers write the number with a
+  // typographic hyphen or en dash ("Army Directive 2025\u201306", "AR 600\u201120")
+  // or a soft hyphen. Every one is one character wide, so folding them to "-"
+  // never shifts an index. The em dash is left alone on purpose: it separates
+  // a citation from the words after it and is not used inside a number.
+  function foldDashes(s) { return String(s).replace(/[\u00AD\u2010-\u2013\u2212\uFE63\uFF0D]/g, "-"); }
 
   // Fresh RegExp per call (never a shared module-level instance with the
   // "g" flag) - a shared global regex's mutable lastIndex is a classic
@@ -172,41 +213,20 @@ window.G = window.G || {};
   // (this file's own GLYPH_FOLD table's charset), just without the "." / "-"
   // continuation NUM_LOOSE_SRC allows, since a UCMJ article number is never
   // written as a compound decimal.
-  // Two SEPARATE capture groups, not one - digit-run and the optional
-  // trailing letter - deliberately, not just for convenience. Both groups'
-  // char classes are checked greedily left-to-right by the regex engine, so
-  // group 1 (the glyph-tolerant digit class) always consumes every
-  // glyph-eligible character it can BEFORE group 2 ever gets a look - a
-  // trailing character only ever lands in group 2 (the lettered-subsection
-  // suffix) when it is NOT one of the five OCR-confusable glyph letters
-  // (O/o, I/i, L/l, B/b, G/g). That is what makes the split
-  // deterministic: found the hard way while sanity-checking this file
-  // against a synthetic "AR Art. GO" case - an EARLIER version of this
-  // extension captured the whole run in one group and then re-split it with
-  // a second, separate `/[A-Za-z]$/` regex on the already-matched string,
-  // which cannot tell "GO" (two glyph digits, folds whole to "60") apart
-  // from "G" + a genuine trailing letter "O" (it isn't one - 'O' is itself
-  // glyph-confusable - but the bug would have mis-split it as one anyway).
-  // Two independently-matched groups make that ambiguity impossible instead
-  // of papering over it.
-  const UCMJ_NUM_SRC = "([0-9OoIiLlBbGg]+)([A-Za-z]?)";
-  // Deviation from the literal brief (documented in the PR description): the
-  // "Article"/"Art."/"Art" keyword is wrapped in a NON-capturing OPTIONAL
-  // group here rather than required. Why: tokenizeCitations()'s own
-  // slash-continuation candidate ("UCMJ Art 92 / 134" surfacing "UCMJ 134"
-  // as an independent second candidate, mirroring the existing TC
-  // 3-21.5/3-21.8 case) and matchCitation()'s bare-tuple lookups both need
-  // to hand a bare "UCMJ <number>" string BACK into this same regex later
-  // (matchCitation() is called directly on tokenizeCitations()'s own output
-  // in the existing AR/TC tests, and the equivalent UCMJ coverage below
-  // does the same) - requiring "Art" unconditionally would make that
-  // round-trip fail for the surfaced-but-bare second half. Checked against
-  // the real corpus (grep every "UCMJ..." ref/source string in the seed):
-  // there is no bare "UCMJ <number>" mention anywhere without "Article"/
-  // "Art."/"Art" already present, so making the keyword optional adds zero
-  // real false-positive risk today while making the round-trip correct.
-  function ucmjArticleRegex(flags) {
-    return new RegExp("\\bUCMJ\\s*,?\\s*(?:Art(?:icles?|\\.)?\\s+)?" + UCMJ_NUM_SRC, flags);
+  // Two capture groups: the digit run and the lettered subsection. A trailing
+  // letter a-h is a real subsection (112a, 120b, 131g), so B and G - which are
+  // also OCR look-alikes for 8 and 6 - belong to the digit run only when another
+  // digit-shaped character follows them. O, I and L are never subsections and
+  // always fold. "13B" is therefore read as 13b; when no such article is in the
+  // library, matchCitation() offers the 138 reading for review instead.
+  const UCMJ_NUM_SRC = "((?:[0-9OoIiLl]|[BbGg](?=[0-9OoIiLlBbGg]))+)([A-Ha-h](?![A-Za-z0-9]))?";
+  const UCMJ_MARKER_SRC = "Art(?:icles?|s?\\.?)\\s*";
+  // strict=true needs the "Article"/"Art." marker and is what scans an MOI:
+  // "UCMJ 2024 updates" and "UCMJ, 10 USC 801" are prose, not articles. The bare
+  // "UCMJ 134" form is only ever this file's own token, read back by
+  // normalizeCitation().
+  function ucmjArticleRegex(flags, strict) {
+    return new RegExp("\\bUCMJ\\s*,?\\s*" + (strict ? UCMJ_MARKER_SRC : "(?:" + UCMJ_MARKER_SRC + ")?") + UCMJ_NUM_SRC, flags);
   }
 
   // Shared by both tokenizer loops in tokenizeCitations() below (the
@@ -223,8 +243,10 @@ window.G = window.G || {};
   function surfaceCandidateAndSlash(out, str, lastIndex, pubType, number) {
     out.push(pubType + " " + number);
     const rest = str.slice(lastIndex);
-    const slash = /^\s*\/\s*([0-9OoIiLlBbGg]+(?:[.\-][0-9OoIiLlBbGg]+)*)/.exec(rest);
-    if (slash && /\d/.test(slash[1])) out.push(pubType + " " + slash[1]);
+    // A UCMJ second half takes the UCMJ grammar, so "92 / 112a" keeps its letter.
+    const ucmj = pubType === "UCMJ";
+    const slash = new RegExp("^\\s*\\/\\s*" + (ucmj ? "(?:" + UCMJ_MARKER_SRC + ")?" + UCMJ_NUM_SRC : "(" + NUM_LOOSE_SRC + ")"), "i").exec(rest);
+    if (slash && /\d/.test(slash[1])) out.push(pubType + " " + slash[1] + ((ucmj && slash[2]) || ""));
   }
 
   // 1. tokenizeCitations(text): every pub-type + number-shaped run in the
@@ -236,7 +258,7 @@ window.G = window.G || {};
   function tokenizeCitations(text) {
     const out = [];
     if (!text) return out;
-    const str = String(text);
+    const str = foldDashes(text);
     const re = citationRegex("gi");
     let m;
     while ((m = re.exec(str))) {
@@ -259,7 +281,7 @@ window.G = window.G || {};
     // continuation surfacing as the loop above - "UCMJ Art 92 / 134"
     // surfaces "UCMJ 92" AND "UCMJ 134" as two independent candidates the
     // same way "TC 3-21.5/3-21.8" already does for AR/TC-style citations.
-    const ucmjRe = ucmjArticleRegex("gi");
+    const ucmjRe = ucmjArticleRegex("gi", true);
     let um;
     while ((um = ucmjRe.exec(str))) {
       // um[1] = digit run, um[2] = optional trailing letter (see
@@ -280,7 +302,7 @@ window.G = window.G || {};
   // resolving it required folding a confusable glyph to a digit.
   function normalizeCitation(raw) {
     if (raw == null) return null;
-    const str = String(raw).trim();
+    const str = foldDashes(raw).trim();
     if (!str) return null;
     // No separate "strip the trailing chapter/paragraph/date suffix" pass
     // needed here: NUM_LOOSE_SRC's own character class (digits/glyphs plus
@@ -390,6 +412,14 @@ window.G = window.G || {};
           // this citation, keyed by topic name - see topicCountFor() below
           // and matchCitation()'s own topicCounts field.
           topicCounts: new Map(),
+          // topic -> { doctrine:Set, board:Set } of the card ids behind those
+          // counts, so a card reached through two citations ("UCMJ Art. 15;
+          // AR 27-10") - or cited twice by one ("source" and category both
+          // name TC 3-22.9) - is counted once. `seen` does the same for the
+          // topic-less total.
+          cards: new Map(),
+          seen: new Set(),
+          scenarioId: null, // first scenario citing this, for a citation no topic covers
         };
         registry.set(key, e);
       }
@@ -403,20 +433,23 @@ window.G = window.G || {};
       if (!c) { c = { doctrineCards: 0, selfCheckQuestions: 0 }; e.topicCounts.set(topic, c); }
       return c;
     }
-    function record(rawCitation, topic, kind) {
+    function record(rawCitation, topic, kind, id) {
       const norm = normalizeCitation(rawCitation);
       if (!norm) return;
       const key = norm.pubType + " " + norm.number;
       const e = entryFor(key);
       if (topic) e.topics.add(topic);
+      const seenKey = kind + ":" + id;
+      const isNew = !e.seen.has(seenKey);
+      e.seen.add(seenKey);
       if (kind === "board") {
-        e.counts.selfCheckQuestions++;
+        if (isNew) e.counts.selfCheckQuestions++;
         // Kept separately, in addition to the unified `topics` set above,
         // ONLY so a deep link to #/board can pass an exact category string
         // - store.boardQuestions()'s own category filter is an exact
         // match, not a substring search like #/doctrine's.
         if (topic) e.boardCategories.add(topic);
-      } else {
+      } else if (isNew) {
         e.counts.doctrineCards++;
       }
       // Same `if (topic)` guard as `e.topics.add(topic)` above - a
@@ -424,6 +457,11 @@ window.G = window.G || {};
       // further down) has nothing to key a per-topic bucket on, and only
       // ever contributes to the shared `e.counts` total above.
       if (topic) {
+        let ids = e.cards.get(topic);
+        if (!ids) { ids = { doctrine: new Set(), board: new Set() }; e.cards.set(topic, ids); }
+        const bucket = kind === "board" ? ids.board : ids.doctrine;
+        if (bucket.has(id)) return;
+        bucket.add(id);
         const tc = topicCountFor(e, topic);
         if (kind === "board") tc.selfCheckQuestions++; else tc.doctrineCards++;
       }
@@ -432,7 +470,7 @@ window.G = window.G || {};
     const seed = (G.store && G.store.seed && G.store.seed()) || {};
 
     const doctrineEntries = (seed.doctrine && seed.doctrine.entries) || [];
-    doctrineEntries.forEach((d) => {
+    doctrineEntries.forEach((d, i) => {
       const ref = (d.source && d.source.length ? d.source.map((s) => s.pub).join("; ") : "");
       // tokenizeCitations(), not a single-shot record() - a real ref field
       // sometimes combines two citations via semicolon or slash ("UCMJ
@@ -444,15 +482,15 @@ window.G = window.G || {};
       // is provably identical to before: tokenizeCitations("AR 600-20")
       // returns exactly ["AR 600-20"], the same one record() call the old
       // code made directly.
-      tokenizeCitations(ref).forEach((tok) => record(tok, d.topic, "doctrine"));
+      tokenizeCitations(ref).forEach((tok) => record(tok, d.topic, "doctrine", d.id || "entry-" + i));
       // A category string occasionally embeds a real citation itself
       // (board.questions do this a lot - "Weapons (TC 3-22.9)"); checked
       // defensively here too even though doctrine topics rarely do it.
-      tokenizeCitations(d.topic || "").forEach((tok) => record(tok, d.topic, "doctrine"));
+      tokenizeCitations(d.topic || "").forEach((tok) => record(tok, d.topic, "doctrine", d.id || "entry-" + i));
     });
 
     const boardQuestions = (seed.board && seed.board.questions) || [];
-    boardQuestions.forEach((q) => {
+    boardQuestions.forEach((q, i) => {
       // Same tokenizeCitations() switch as the doctrine loop just above,
       // and for the same real reason - board q.source combines two
       // citations via semicolon or slash too ("UCMJ Art. 138 / AR 27-10").
@@ -460,8 +498,8 @@ window.G = window.G || {};
       // G.board.sourceText renders it to the exact text the string used to
       // hold, so the tokenizer sees what it always saw and every per-topic
       // coverage tally is unchanged.
-      tokenizeCitations(G.board.sourceText(q)).forEach((tok) => record(tok, q.category, "board"));
-      tokenizeCitations(q.category || "").forEach((tok) => record(tok, q.category, "board"));
+      tokenizeCitations(G.board.sourceText(q)).forEach((tok) => record(tok, q.category, "board", q.id || "card-" + i));
+      tokenizeCitations(q.category || "").forEach((tok) => record(tok, q.category, "board", q.id || "card-" + i));
     });
 
     // Scenarios carry their own doctrine[] citation list ({ref, para, asOf}
@@ -477,8 +515,13 @@ window.G = window.G || {};
     // still displays fine - the Matched card falls back to the citation
     // number itself when its topics list is empty (see buildMatchedRow()).
     const scenarios = (seed.scenarios && seed.scenarios.scenarios) || [];
-    scenarios.forEach((sc) => {
-      (sc.doctrine || []).forEach((d) => { if (d && typeof d === "object") record(d.pub, null, "doctrine"); });
+    scenarios.forEach((sc, i) => {
+      (sc.doctrine || []).forEach((d) => {
+        if (!d || typeof d !== "object") return;
+        record(d.pub, null, "doctrine", "scenario:" + (sc.id || i));
+        const n = normalizeCitation(d.pub), e = n && registry.get(n.pubType + " " + n.number);
+        if (e && !e.scenarioId && sc.id) e.scenarioId = sc.id;
+      });
     });
 
     // Forms Trainer entries carry a `source` citation (e.g. "ATP 6-22.1,
@@ -491,11 +534,11 @@ window.G = window.G || {};
     // required to change nothing a Soldier can see. Doing that is a product
     // decision for a later change, not a side effect of a data migration.
     const forms = (seed.forms && seed.forms.forms) || [];
-    forms.forEach((f) => {
+    forms.forEach((f, i) => {
       // f.source is a {pub, edition, para, quoteKind}[] array (ROADMAP.md item
       // F, Wave 3); util.citeText() gives back the exact line this tokenized
       // when it was the free-text `reference` string, so coverage is unchanged.
-      tokenizeCitations(util.citeText(f.source)).forEach((tok) => record(tok, null, "doctrine"));
+      tokenizeCitations(util.citeText(f.source)).forEach((tok) => record(tok, null, "doctrine", "form:" + (f.id || i)));
     });
 
     _registryCache = registry;
@@ -516,6 +559,23 @@ window.G = window.G || {};
     return out;
   }
 
+  // One shape for every hit. A citation only a scenario or a form carries has
+  // no topic of its own (see buildCitationRegistry()); its citation number
+  // stands in as the topic, the label the Matched card already showed, so an
+  // accepted match always has something Build can put in the plan.
+  function hitFor(rawToken, tier, key, e) {
+    const named = e.topics.size > 0;
+    const cards = {};
+    e.cards.forEach((ids, t) => { cards[t] = { doctrine: Array.from(ids.doctrine), board: Array.from(ids.board) }; });
+    return {
+      raw: rawToken, tier: tier, normalized: key,
+      topics: named ? Array.from(e.topics) : [key],
+      boardCategories: Array.from(e.boardCategories), counts: e.counts,
+      topicCounts: named ? topicCountsToObj(e.topicCounts) : { [key]: Object.assign({}, e.counts) },
+      cards: cards, scenarioId: named ? null : e.scenarioId,
+    };
+  }
+
   function matchCitation(rawToken) {
     const norm = normalizeCitation(rawToken);
     if (!norm) return { raw: rawToken, tier: "unmatched", normalized: null, topics: [], boardCategories: [], counts: null, topicCounts: null };
@@ -527,18 +587,31 @@ window.G = window.G || {};
     // to what replaced it, not report "not found" just because the old
     // number was never itself cited anywhere in the corpus.
     const aliasTarget = MOI_CITATION_ALIASES[key];
-    if (aliasTarget && registry.has(aliasTarget)) {
-      const e = registry.get(aliasTarget);
-      return { raw: rawToken, tier: "alias", normalized: aliasTarget, topics: Array.from(e.topics), boardCategories: Array.from(e.boardCategories), counts: e.counts, topicCounts: topicCountsToObj(e.topicCounts) };
-    }
+    if (aliasTarget && registry.has(aliasTarget)) return hitFor(rawToken, "alias", aliasTarget, registry.get(aliasTarget));
 
     const e = registry.get(key);
-    if (e) {
-      const tier = norm.glyphFolded ? "glyph-folded" : (e.topics.size > 1 ? "exact-fanout" : "exact-unique");
-      return { raw: rawToken, tier: tier, normalized: key, topics: Array.from(e.topics), boardCategories: Array.from(e.boardCategories), counts: e.counts, topicCounts: topicCountsToObj(e.topicCounts) };
+    if (e) return hitFor(rawToken, norm.glyphFolded ? "glyph-folded" : (e.topics.size > 1 ? "exact-fanout" : "exact-unique"), key, e);
+
+    // "UCMJ Art 13B": 13b was read as a lettered article and is not in the
+    // library, so the typo reading (138) is offered - in Needs review, never
+    // accepted by itself.
+    if (norm.pubType === "UCMJ" && /[BG]$/.test(norm.number)) {
+      const folded = "UCMJ " + norm.number.replace(/[BG]$/, (c) => GLYPH_FOLD[c]);
+      if (registry.has(folded)) return hitFor(rawToken, "glyph-folded", folded, registry.get(folded));
     }
 
     return { raw: rawToken, tier: "unmatched", normalized: key, topics: [], boardCategories: [], counts: null, topicCounts: null };
+  }
+
+  // Every card filed under one topic, whichever citation it carries - what a
+  // Soldier means by picking a topic by hand on the Review screen.
+  function cardsForTopic(topic) {
+    const doctrine = new Set(), board = new Set();
+    buildCitationRegistry().forEach((e) => {
+      const ids = e.cards.get(topic);
+      if (ids) { ids.doctrine.forEach((x) => doctrine.add(x)); ids.board.forEach((x) => board.add(x)); }
+    });
+    return { doctrine: Array.from(doctrine), board: Array.from(board) };
   }
 
   function allKnownTopics() {
@@ -713,44 +786,40 @@ window.G = window.G || {};
   // family whose id is in optedInIds, of that family's current.topics and
   // current.topicLinks[t].boardCategory.
   //
-  // Deliberately topicLinks[t].boardCategory, NOT generatedDrillCategories:
-  // the latter is populated only when the Soldier left "Generate a practice
-  // drill now" checked at Build time (review()'s own optWrap, genDrillCb) -
-  // see build()'s own `generatedDrillCategories: genDrill ? ... : []` line.
-  // A family built with that box unchecked would carry [] there forever,
-  // silently under-narrowing #/board to nothing for that family even though
-  // its topics have real board coverage. topicLinks is populated for every
-  // topic regardless of that checkbox (build()'s topicAgg loop sets
-  // a.boardCategory unconditionally), so it is the field this function
-  // must read - and the correct behavior it's exercised against was
-  // re-verified here directly against build()'s current source, not
-  // assumed from the original single-plan proposal.
+  // Board categories come from the plan's own coverage: a topic with self-check
+  // questions IS a board category (buildCitationRegistry() records board cards
+  // under their category), so this finds every category a citation matched, in
+  // plans saved by any version. topicLinks[t].boardCategory alone held one
+  // category per citation - ADP 6-22 matches dozens and kept the first. NOT
+  // generatedDrillCategories: that is [] when the Soldier left "Generate a
+  // practice drill now" unchecked.
   //
-  // Returns null - never an empty-but-active {topics:Set(),
-  // boardCategories:Set()} - when optedInIds is empty. Mirrors
-  // G.mosDecks.activeCodes()'s own "no signal = show everything" contract
-  // (00-mos-decks-core.js): a caller that got an empty Set back and filtered
-  // against it would silently narrow the pool to NOTHING, which reads as a
-  // real (if confusing) result rather than "filtering is off" - the exact
-  // ambiguous-empty-set trap this return shape is designed to avoid. Every
-  // caller (store.boardQuestions()/store.doctrine(), index.html) checks the
-  // return value truthy before filtering, never assumes a Set.
+  // Returns null - never an empty-but-active pair of Sets - when nothing is
+  // opted in OR when no opted-in id belongs to a saved family (a plan that was
+  // deleted, dropped off the FAMILY_CAP, or left out of a restored backup). An
+  // empty Set used as a filter would hide the whole library behind a switch
+  // that no longer appears anywhere. The one reader is store.moiScope()
+  // (index.html).
   function activeFocusSet(families, optedInIds) {
     const ids = Array.isArray(optedInIds) ? optedInIds : [];
     if (!ids.length) return null;
     const idSet = new Set(ids);
     const topics = new Set(), boardCategories = new Set();
+    let found = false;
     (families || []).forEach((family) => {
       if (!family || !idSet.has(family.id) || !family.current) return;
+      found = true;
       const plan = family.current;
       (plan.topics || []).forEach((t) => topics.add(t));
+      const coverage = plan.topicCoverage || {};
+      (plan.topics || []).forEach((t) => { if (coverage[t] && coverage[t].selfCheckQuestions > 0) boardCategories.add(t); });
       const links = plan.topicLinks || {};
       Object.keys(links).forEach((t) => {
         const bc = links[t] && links[t].boardCategory;
         if (bc) boardCategories.add(bc);
       });
     });
-    return { topics: topics, boardCategories: boardCategories };
+    return found ? { topics: topics, boardCategories: boardCategories } : null;
   }
 
   // inScopeIds()/setInScope(): the Settings/plan-card read-write pair for
@@ -773,10 +842,21 @@ window.G = window.G || {};
     const cur = inScopeIds();
     const has = cur.indexOf(familyId) !== -1;
     let next = cur;
+    // Only a saved plan can be switched on: an unsaved preview's id would have
+    // no plan, and no switch, behind it once the Soldier leaves the screen.
+    if (on && !cachedFamilies().some((f) => f && f.id === familyId)) return;
     if (on && !has) next = cur.concat([familyId]);
     else if (!on && has) next = cur.filter((id) => id !== familyId);
     else return;
     G.store.setSetting("moiScopeFamilies", next);
+  }
+  // Drops opt-ins whose plan is gone. Called after a successful write of the
+  // plan list, never after a failed read (which would look like "no plans").
+  function pruneScope() {
+    if (!window.G || !G.store || typeof G.store.setSetting !== "function") return;
+    const cur = inScopeIds(), have = new Set(cachedFamilies().map((f) => f && f.id));
+    const next = cur.filter((id) => have.has(id));
+    if (next.length !== cur.length) G.store.setSetting("moiScopeFamilies", next);
   }
 
   /* ======================================================================
@@ -805,59 +885,7 @@ window.G = window.G || {};
     // did not stop on ({ findings } or null) - see mentionNotice() below.
     let pendingNotice = null;
 
-    let families = [];
-    try {
-      const r = await G.db.get("kv", PLANS_KEY);
-      families = (r && Array.isArray(r.v)) ? r.v : [];
-    } catch (e) { /* offline-safe, matches records.js's own G.db.get try/catch */ }
-    updateFamiliesCache(families);
-
-    // One-time legacy migration (Part C3): guidon:moi:plan:v1 -> one family
-    // inside guidon:moi:plans:v1. Mirrors index.html's own LEGACY_KEYS
-    // localStorage->kv migration (grep "legacyStorageMigration:v1") down to
-    // the same idiom - a boolean flag checked BEFORE doing any work and set
-    // unconditionally after, so this whole block is safe to run on every
-    // render() call forever: migratePlansArray() itself also refuses to
-    // touch a non-empty families array (belt and suspenders), and the flag
-    // is what actually stops a Soldier who deletes every migrated family
-    // from ever seeing the legacy plan resurrected on a later boot.
-    if (!families.length) {
-      try {
-        const migrated = await G.db.getSetting(LEGACY_MIGRATED_FLAG, false);
-        if (!migrated) {
-          let legacyPlan = null;
-          try {
-            const lr = await G.db.get("kv", KEY);
-            legacyPlan = (lr && lr.v && typeof lr.v === "object") ? lr.v : null;
-          } catch (e) {}
-          const migratedFamilies = migratePlansArray(families, legacyPlan);
-          // Only clear the legacy row and mark migration done once the
-          // new home for that data (or the fact there was none) is safely
-          // persisted. Writing PLANS_KEY can fail (quota, offline write
-          // error) - swallowing that and nulling KEY/setting the flag
-          // anyway would lose both the only copy of the data AND the
-          // chance to retry migration on the next render(). writeOk stays
-          // true when there was nothing to migrate, so that case still
-          // clears KEY/sets the flag exactly as before.
-          let writeOk = true;
-          if (migratedFamilies.length) {
-            try {
-              await G.db.put("kv", { k: PLANS_KEY, v: migratedFamilies });
-              families = migratedFamilies;
-              updateFamiliesCache(families);
-            } catch (e) { writeOk = false; }
-          }
-          if (writeOk) {
-            // Nulled, never deleted - see KV_VALIDATORS' own comment on this
-            // key (index.html, backup section) for why a null row IS this
-            // key's legitimate "done, permanently" state rather than
-            // corruption.
-            try { await G.db.put("kv", { k: KEY, v: null }); } catch (e) {}
-            try { await G.db.setSetting(LEGACY_MIGRATED_FLAG, true); } catch (e) {}
-          }
-        }
-      } catch (e) { /* non-fatal: matches core's own migrateLegacyLocalStorage() try/catch */ }
-    }
+    let families = await loadFamilies();
 
     landing();
 
@@ -951,8 +979,13 @@ window.G = window.G || {};
     // more than one. Every `plan` reference below is `family.current`;
     // every `saved = ...` assignment from the old code became a `families`
     // array update (see the Delete handler and build()'s own caller).
-    function openPlan(family, expanded) {
+    // `unsaved` (text or falsy): this family is a preview that is not on the
+    // device. It says so for as long as it is on screen, and offers neither
+    // Delete (which would hit the SAVED plan when this previews a revision)
+    // nor the scope switch (whose setting would outlive the preview).
+    function openPlan(family, expanded, unsaved) {
       util.clear(stage);
+      if (unsaved) stage.appendChild(el("div.feedback.warn", { text: unsaved }));
       const backBtn = el("button.btn.sm.ghost", { type: "button", text: "← Your MOI plans" });
       backBtn.addEventListener("click", landing);
       stage.appendChild(backBtn);
@@ -985,7 +1018,7 @@ window.G = window.G || {};
       // the freshly-created viewBtn below always carries the right value
       // rather than needing a separate flip-in-place.
       const viewBtn = el("button.btn.sm.ghost", { type: "button", text: expanded ? "Hide details" : "View", "aria-expanded": String(expanded) });
-      viewBtn.addEventListener("click", () => openPlan(family, !expanded));
+      viewBtn.addEventListener("click", () => openPlan(family, !expanded, unsaved));
       const deleteBtn = el("button.btn.sm.ghost", { type: "button", text: "Delete" });
       deleteBtn.addEventListener("click", async () => {
         // Roadmap audit lens (a11y/UX polish): every other destructive
@@ -1008,9 +1041,12 @@ window.G = window.G || {};
           const fr = await G.db.get("kv", PLANS_KEY);
           if (fr && Array.isArray(fr.v)) freshFamilies = fr.v;
         } catch (e) {}
-        families = freshFamilies.filter((f) => f.id !== family.id);
-        try { await G.db.put("kv", { k: PLANS_KEY, v: families }); } catch (e) {}
+        const remaining = freshFamilies.filter((f) => f.id !== family.id);
+        try { await G.db.put("kv", { k: PLANS_KEY, v: remaining }); }
+        catch (e) { try { util.toast("Couldn't delete that plan. It is still saved."); } catch (e2) {} return; }
+        families = remaining;
         updateFamiliesCache(families);
+        pruneScope();
         // Part D3: the board-date reminder (if any) is tied to a fixed
         // source, not to which family it was set from - see D2's own
         // comment on why. There is only ever one MOI board reminder
@@ -1021,7 +1057,7 @@ window.G = window.G || {};
         try { util.toast("MOI plan deleted."); } catch (e) {}
         landing();
       });
-      row.appendChild(reimportBtn); row.appendChild(viewBtn); row.appendChild(deleteBtn);
+      row.appendChild(reimportBtn); row.appendChild(viewBtn); if (!unsaved) row.appendChild(deleteBtn);
       // Part D2: only offered once a board date actually exists to remind
       // toward - util.resolveBoardDate() already folds profile-first/
       // settings-fallback the same way renderBoardCountdown() does (Part
@@ -1068,14 +1104,16 @@ window.G = window.G || {};
       // already uses), so View/Hide, the diff panel and this toggle's own
       // checked state can never disagree with each other or with Settings'
       // mirrored list.
-      const scopeInput = el("input", { type: "checkbox",
-        "aria-label": "Narrow Board Drill and Doctrine to " + (plan.name || "this MOI") + "'s topics" });
-      scopeInput.checked = inScopeIds().indexOf(family.id) !== -1;
-      scopeInput.addEventListener("change", () => { setInScope(family.id, scopeInput.checked); openPlan(family, expanded); });
-      head.appendChild(el("div.switch", { style: "margin-top:10px" }, [
-        el("label.toggle", { style: "margin:0" }, [scopeInput, el("span.track")]),
-        el("span", { text: "In Scope — narrow Board Drill and Doctrine to this plan's topics" }),
-      ]));
+      if (!unsaved) {
+        const scopeInput = el("input", { type: "checkbox",
+          "aria-label": "Narrow Board Drill and Doctrine to " + (plan.name || "this MOI") + "'s topics" });
+        scopeInput.checked = inScopeIds().indexOf(family.id) !== -1;
+        scopeInput.addEventListener("change", () => { setInScope(family.id, scopeInput.checked); openPlan(family, expanded); });
+        head.appendChild(el("div.switch", { style: "margin-top:10px" }, [
+          el("label.toggle", { style: "margin:0" }, [scopeInput, el("span.track")]),
+          el("span", { text: "In Scope — narrow Board Drill and Doctrine to this plan's topics" }),
+        ]));
+      }
       stage.appendChild(head);
 
       // Part D1: an existing, already-shared component (grep
@@ -1099,7 +1137,7 @@ window.G = window.G || {};
         // the exact same "redraw the whole function" pattern View/Hide,
         // Delete and Build's own success path already use for every other
         // state change on this screen.
-        try { stage.appendChild(G.renderBoardCountdown(() => openPlan(family, expanded))); } catch (e) {}
+        try { stage.appendChild(G.renderBoardCountdown(() => openPlan(family, expanded, unsaved))); } catch (e) {}
       }
 
       if (expanded) stage.appendChild(buildResultView(plan));
@@ -1192,12 +1230,18 @@ window.G = window.G || {};
     function buildTopicLinkRow(topicName, counts, links) {
       links = links || {};
       const linkRow = el("div.btn-row", { style: "gap:8px;flex-wrap:wrap;margin-top:6px" });
-      if (counts.doctrineCards > 0) {
+      // The first of citation / topic name the Doctrine search really finds:
+      // "UCMJ 92" is this file's key, not how a card spells it, and a
+      // scenario-only citation is on no doctrine card at all - no button then,
+      // rather than one that opens "No entries match".
+      const finds = (q) => { try { return !!q && G.store.doctrine(q).length > 0; } catch (e) { return false; } };
+      const doctrineSeed = [links.citationKey, topicName].find(finds);
+      if (counts.doctrineCards > 0 && doctrineSeed) {
         const b = el("button.btn.sm.ghost", { type: "button", text: "Doctrine →" });
         // Reuses the SAME cross-link mechanism board questions already
         // use to jump into #/doctrine pre-filled (grep "_doctrineSeed"
         // in index.html) - not a new one.
-        b.addEventListener("click", () => { if (G.views) G.views._doctrineSeed = links.citationKey || topicName; location.hash = "#/doctrine"; });
+        b.addEventListener("click", () => { if (G.views) G.views._doctrineSeed = doctrineSeed; location.hash = "#/doctrine"; });
         linkRow.appendChild(b);
       }
       if (counts.selfCheckQuestions > 0 && links.boardCategory) {
@@ -1205,6 +1249,11 @@ window.G = window.G || {};
         // Reuses #/board's existing G.board._filterCat pre-filter
         // mechanism (grep it in index.html) - not a new one.
         b.addEventListener("click", () => { if (G.board) G.board._filterCat = links.boardCategory; location.hash = "#/board"; });
+        linkRow.appendChild(b);
+      }
+      if (links.scenarioId && G.nav && G.nav.seed) {
+        const b = el("button.btn.sm.ghost", { type: "button", text: "Scenario →" });
+        b.addEventListener("click", () => { G.nav.seed("train", links.scenarioId); location.hash = "#/train"; });
         linkRow.appendChild(b);
       }
       const doc = libraryDocFor(links.citationKey);
@@ -1533,7 +1582,7 @@ window.G = window.G || {};
         // first-seen order.
         const seen = new Set();
         const uniqueTokens = tokens.filter((t) => { const k = t.toUpperCase(); if (seen.has(k)) return false; seen.add(k); return true; });
-        const items = uniqueTokens.map((raw, i) => {
+        const matchedItems = uniqueTokens.map((raw, i) => {
           const m = matchCitation(raw);
           return {
             id: "moi-item-" + i,
@@ -1547,6 +1596,8 @@ window.G = window.G || {};
             // see build()'s own aggregation loop for why this, not `counts`
             // alone, is what fixes the fan-out inflation bug.
             topicCounts: m.topicCounts,
+            cards: m.cards || null,
+            scenarioId: m.scenarioId || null,
             // Matched tiers are pre-included by default; glyph-folded needs
             // an explicit Accept (see review()'s own bucketing below);
             // unmatched never contributes regardless.
@@ -1554,7 +1605,17 @@ window.G = window.G || {};
             dismissed: false,
           };
         });
-        review(items, sourceText, targetFamilyId);
+        // Second pass, now that spellings are resolved: "AD 2026-13" and "Army
+        // Directive 2026-13" are one publication and get one card. A clean match
+        // wins over a guessed typo of the same thing; a superseded citation keeps
+        // its own card, because the "superseded" notice is the point of it.
+        const byKey = new Map();
+        matchedItems.forEach((it) => {
+          const key = it.tier === "alias" ? "alias " + it.raw.toUpperCase() : (it.normalized || it.raw);
+          const had = byKey.get(key);
+          if (!had || (had.tier === "glyph-folded" && it.tier !== "glyph-folded")) byKey.set(key, it);
+        });
+        review(Array.from(byKey.values()), sourceText, targetFamilyId);
       }, 30);
     }
 
@@ -1647,7 +1708,11 @@ window.G = window.G || {};
       // copies it in as a plain scalar at that moment. Blank is a completely
       // normal value: most Soldiers importing an MOI have no reason to set
       // one at all.
-      const dueDateInp = el("input", { type: "date", id: "moi-opt-duedate", "aria-label": "Due date (optional)" });
+      // A revision starts from the date the plan already has, so an unchanged
+      // deadline survives without being typed again.
+      const revising = targetFamilyId && families.find((f) => f.id === targetFamilyId);
+      const dueDateInp = el("input", { type: "date", id: "moi-opt-duedate", "aria-label": "Due date (optional)",
+        value: (revising && revising.current && revising.current.dueDate) || "" });
       optWrap.appendChild(el("div", { style: "margin:8px 0 4px" }, [
         el("label", { "for": "moi-opt-duedate", text: "Due date (optional)", style: "display:block;margin-bottom:4px" }),
         dueDateInp,
@@ -1759,6 +1824,11 @@ window.G = window.G || {};
             // stays visible in the row's own "Guessing:" line.
             it.normalized = it.normalized + " → " + t;
             it.topics = [t];
+            // The guess is gone, so what it matched goes too: its cards and board
+            // categories would otherwise be credited to the topic just picked.
+            it.picked = true;
+            it.cards = { [t]: cardsForTopic(t) };
+            it.boardCategories = it.cards[t].board.length ? [t] : [];
             it.accepted = true; it.dismissed = false;
             onPicked();
           });
@@ -1781,7 +1851,7 @@ window.G = window.G || {};
 
     // ---- Build -----------------------------------------------------------
     function build(items, sourceText, savePlan, genDrill, dueDate, targetFamilyId) {
-      const topicAgg = new Map(); // topicName -> { doctrineCards, selfCheckQuestions, citationKey, boardCategory, tier }
+      const topicAgg = new Map(); // topicName -> { doctrine:Set, board:Set, extra, citationKey, boardCategory, scenarioId, tier }
       const boardCatsForDrill = new Set();
       items.forEach((it) => {
         if (!it.accepted || it.dismissed) return;
@@ -1794,22 +1864,22 @@ window.G = window.G || {};
           // guard below) and never revisited - a topic that appears via
           // more than one accepted citation keeps whichever was recorded
           // first.
-          if (!a) { a = { doctrineCards: 0, selfCheckQuestions: 0, citationKey: it.normalized, boardCategory: null, tier: it.tier }; topicAgg.set(t, a); }
-          // Part A2 fix: a fan-out citation's shared aggregate (it.counts)
-          // used to be added to EVERY topic bucket it touches, inflating
-          // every topic's coverage to the citation's COMBINED total instead
-          // of that topic's real share. it.topicCounts[t] is this SAME
-          // citation's contribution to JUST this topic. Falls back to
-          // it.counts for two cases where no per-topic entry exists:
-          // buildInlineTopicSearch()'s manual topic-pick path (it.topics =
-          // [t] is set after the fact, with no topicCounts entry for that
-          // freshly-chosen topic), and the pre-fix common case of a
-          // citation with only ONE topic overall (topicCounts[t] and counts
-          // are numerically identical there, so the fallback changes
-          // nothing). Both must keep behaving exactly as before this fix.
-          const c = (it.topicCounts && it.topicCounts[t]) || it.counts || { doctrineCards: 0, selfCheckQuestions: 0 };
-          a.doctrineCards += c.doctrineCards; a.selfCheckQuestions += c.selfCheckQuestions;
-          if (!a.boardCategory && it.boardCategories && it.boardCategories.length) a.boardCategory = it.boardCategories[0];
+          if (!a) { a = { doctrine: new Set(), board: new Set(), extra: { doctrineCards: 0, selfCheckQuestions: 0 }, citationKey: it.picked ? null : it.normalized, boardCategory: null, scenarioId: null, tier: it.tier }; topicAgg.set(t, a); }
+          // Cards, not counts, are added up: two accepted citations that share a
+          // card ("UCMJ Art. 15; AR 27-10") cover it once. Per topic, so a
+          // fan-out citation's combined total never lands on each of its topics.
+          // A citation with no topic of its own has no cards here, only a count.
+          const ids = it.cards && it.cards[t];
+          if (ids) {
+            ids.doctrine.forEach((x) => a.doctrine.add(x)); ids.board.forEach((x) => a.board.add(x));
+          } else {
+            const c = (it.topicCounts && it.topicCounts[t]) || it.counts || { doctrineCards: 0, selfCheckQuestions: 0 };
+            a.extra.doctrineCards += c.doctrineCards; a.extra.selfCheckQuestions += c.selfCheckQuestions;
+          }
+          if (!a.scenarioId && it.scenarioId) a.scenarioId = it.scenarioId;
+          const cats = it.boardCategories || [];
+          if (cats.indexOf(t) !== -1) a.boardCategory = t; // the topic's own category, when it is one
+          else if (!a.boardCategory && cats.length) a.boardCategory = cats[0];
         });
       });
 
@@ -1821,8 +1891,9 @@ window.G = window.G || {};
       const topicNames = Array.from(topicAgg.keys());
       const topicCoverage = {}, topicLinks = {}, topicTiers = {};
       topicAgg.forEach((a, t) => {
-        topicCoverage[t] = { doctrineCards: a.doctrineCards, selfCheckQuestions: a.selfCheckQuestions };
+        topicCoverage[t] = { doctrineCards: a.doctrine.size + a.extra.doctrineCards, selfCheckQuestions: a.board.size + a.extra.selfCheckQuestions };
         topicLinks[t] = { citationKey: a.citationKey, boardCategory: a.boardCategory };
+        if (a.scenarioId) topicLinks[t].scenarioId = a.scenarioId;
         topicTiers[t] = a.tier || null;
       });
 
@@ -1880,6 +1951,7 @@ window.G = window.G || {};
           }
         }
 
+        let unsaved = savePlan ? "" : "Not saved — “Save as my study plan” was unchecked, so this view will be gone once you navigate away.";
         if (savePlan) {
           // Roadmap audit lens (UX consistency): the failure path already
           // toasted "Couldn't save your plan." - success was silent, the
@@ -1888,8 +1960,12 @@ window.G = window.G || {};
             await G.db.put("kv", { k: PLANS_KEY, v: nextFamilies });
             families = nextFamilies;
             updateFamiliesCache(families);
+            pruneScope(); // FAMILY_CAP may just have dropped an in-scope plan
             try { util.toast("MOI plan saved."); } catch (e2) {}
-          } catch (e) { try { util.toast("Couldn't save your plan."); } catch (e2) {} }
+          } catch (e) {
+            unsaved = "Not saved — this device could not store the plan, so this view will be gone once you navigate away.";
+            try { util.toast("Couldn't save your plan."); } catch (e2) {}
+          }
         }
         // "Redraw Landing's own already-imported branch AS the result
         // view" - the SAME route re-rendering with new state, not a
@@ -1900,16 +1976,7 @@ window.G = window.G || {};
         // `families`/PLANS_KEY) still carries a correct preview - a
         // revision-in-progress shows its real diff-so-far without ever
         // persisting anything.
-        // openPlan() does its own util.clear(stage) as its first
-        // statement, which would wipe a warning appended before calling
-        // it - so the warning has to be inserted AFTER, not before
-        // (confirmed live via Playwright: the pre-call ordering left the
-        // warning text absent from the rendered DOM even though it was
-        // present in this file's source).
-        openPlan(family, true);
-        if (!savePlan) {
-          stage.insertBefore(el("div.feedback.warn", { text: "Not saved — “Save as my study plan” was unchecked, so this view will be gone once you navigate away." }), stage.firstChild);
-        }
+        openPlan(family, true, unsaved);
       })();
     }
 
@@ -1987,6 +2054,7 @@ window.G = window.G || {};
     activeFocusSet: activeFocusSet,
     cachedFamilies: cachedFamilies,
     currentFamilies: currentFamilies,
+    loadFamilies: loadFamilies,
     inScopeIds: inScopeIds,
     setInScope: setInScope,
   };

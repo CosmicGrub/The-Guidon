@@ -282,9 +282,15 @@ if (!importBtnPresent) {
 
         const matchedBtnPresent = await until(page, () => [...document.querySelectorAll(".segmented button")].some((b) => /^Matched/.test(b.textContent || "")));
         if (matchedBtnPresent) await clickWhenStable(page, ".segmented button:has-text('Matched')");
-        const matchedText = await page.evaluate(() => [...document.querySelectorAll(".panel")].map((p) => p.textContent).join(" | "));
+        const matchedText = await page.evaluate(() => [...document.querySelectorAll(".panel")].filter((p) => p.offsetParent !== null).map((p) => p.textContent).join(" | "));
+        // offsetParent: the Needs review and Not found lists stay in the page,
+        // hidden, and this document always puts "Army Directive 05-2025" in Not
+        // found - so an unfiltered read would pass with nothing matched at all.
+        !/05-2025/.test(matchedText)
+          ? ok("the text checked below is the visible Matched list only (the unmatched 05-2025 is not in it)")
+          : bad("the Matched-list read also picked up a hidden list: " + matchedText.slice(0, 400));
 
-        /Army Directive/i.test(matchedText)
+        /Army Directive 2026-13/i.test(matchedText)
           ? ok("the Army Directive citation from the real source document surfaces in the real Matched list, not just the pure-function checks above")
           : bad("Army Directive not present in the real Matched-list output: " + matchedText.slice(0, 400));
 
@@ -300,6 +306,45 @@ if (!importBtnPresent) {
       }
     }
   }
+}
+
+// ============================================================
+// PART 4 - published dashes, and one directive spelled two ways
+// ============================================================
+{
+  const r = await page.evaluate(() => {
+    const M = window.G.moiImport;
+    return {
+      enDash: M.tokenizeCitations("Army Directive 2025\u201306, AR 600\u201120 and AR 27\u00AD10"),
+      match: M.matchCitation("Army Directive 2025\u201306").tier,
+      word: M.tokenizeCitations("AR 600-20\u2013Officer responsibilities; AR 350-1\u2014Board topics"),
+    };
+  });
+  JSON.stringify(r.enDash) === JSON.stringify(["Army Directive 2025-06", "AR 600-20", "AR 27-10"]) && r.match !== "unmatched"
+    ? ok("en dash, non-breaking hyphen and soft hyphen inside a number all read as the citation they print")
+    : bad("typographic dashes: " + JSON.stringify(r));
+  JSON.stringify(r.word) === JSON.stringify(["AR 600-20", "AR 350-1"])
+    ? ok("a dash that joins the citation to the next word does not add an OCR 'digit' to the number")
+    : bad("dash before a word: " + JSON.stringify(r.word));
+}
+{
+  await page.evaluate(() => { location.hash = "#/home"; });
+  await until(page, () => location.hash === "#/home" && !document.querySelector("textarea"));
+  await page.evaluate(() => { location.hash = "#/moi"; });
+  await clickWhenStable(page, "button:has-text('Import an MOI')");
+  await page.fill("textarea", "Study AD 2026-13 first.\nArmy Directive 2026-13 is also on the list.");
+  await clickWhenStable(page, "button:has-text('Find my topics')");
+  await until(page, () => !!document.getElementById("moi-opt-save"));
+  const cards = await page.evaluate(() => document.querySelectorAll('input[id$="-include"]').length);
+  cards === 1 ? ok("\"AD 2026-13\" and \"Army Directive 2026-13\" in one MOI give ONE matched card") : bad("matched cards for one directive spelled two ways: " + cards);
+  await clickWhenStable(page, "button:has-text('Build')");
+  await until(page, () => [...document.querySelectorAll("button")].some((b) => b.textContent.trim() === "Hide details"));
+  const cov = await page.evaluate(async () => {
+    const r = await window.G.db.get("kv", window.G.moiImport.PLANS_KEY);
+    return { plan: r.v[0].current.topicCoverage, one: window.G.moiImport.matchCitation("AD 2026-13").topicCounts };
+  });
+  const same = Object.keys(cov.one).length > 0 && Object.keys(cov.one).every((t) => cov.plan[t] && cov.plan[t].doctrineCards === cov.one[t].doctrineCards && cov.plan[t].selfCheckQuestions === cov.one[t].selfCheckQuestions);
+  same ? ok("...and the saved plan counts its cards once") : bad("saved coverage vs one citation's own: " + JSON.stringify(cov));
 }
 
 noise.length === 0 ? ok("no console errors/warnings anywhere in this suite") : noise.forEach((n) => bad(n));
