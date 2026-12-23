@@ -8,6 +8,13 @@
   var G = window.G || (window.G = {});
   var util = G.util, el = util.el, db = G.db;
   var KEY = "team:training:v1";
+  // Leader results view (ROADMAP 3g "Later"): one row per finished exercise
+  // run on this device, newest last - the exercise id, when, and for each
+  // scenario lane the TEAM's result as the Collective AAR screen shows it
+  // (team score, decisions, per-dimension points). No names, no callsigns,
+  // no individual answers: a Collective Decision is committed by the group.
+  var RESULTS_KEY = "team:results:v1";
+  var RESULTS_CAP = 100;
 
   // `lanes` = the scenarios an exercise runs, in order. Declared on the row
   // (not buried in begin()'s if-chain) so the catalog and the launcher read
@@ -199,11 +206,31 @@
   // (a relay finishing while a leader taps "Record" on another card) used to
   // be able to read the same counts and the later save lost the earlier one.
   var _statsQueue = Promise.resolve();
-  function markComplete(id) {
+  async function loadResults() {
+    try {
+      var v = await db.getSetting(RESULTS_KEY, []);
+      return Array.isArray(v) ? v.filter(function (r) { return r && typeof r === "object" && typeof r.id === "string" && isFinite(Number(r.at)); }) : [];
+    } catch (e) { return []; }
+  }
+  function cleanLane(l) {
+    if (!l || typeof l.scenarioId !== "string") return null;
+    var score = {};
+    if (l.score && typeof l.score === "object") Object.keys(l.score).forEach(function (k) { var n = Number(l.score[k]); if (isFinite(n)) score[k] = n; });
+    return { scenarioId:l.scenarioId, total:Number(l.total) || 0, choices:Number(l.choices) || 0, score:score };
+  }
+  // `lanes` = the team results of the scenario lanes this run played (empty
+  // for a talk-through exercise, which records only that it was run).
+  function markComplete(id, lanes) {
     var run = _statsQueue.then(async function () {
       var s = await loadStats(), cur = s[id] && typeof s[id] === "object" ? s[id] : { count:0, last:0 };
       s[id] = { count:(Number(cur.count) || 0) + 1, last:Date.now() };
       try { await db.setSetting(KEY, s); } catch (e) {}
+      try {
+        var rows = await loadResults();
+        rows.push({ id:id, at:Date.now(), lanes:(Array.isArray(lanes) ? lanes : []).map(cleanLane).filter(Boolean) });
+        if (rows.length > RESULTS_CAP) rows = rows.slice(-RESULTS_CAP);
+        await db.setSetting(RESULTS_KEY, rows);
+      } catch (e) { /* the completion count above still stands */ }
       try { util.toast("Team-training session recorded."); } catch (e) {}
       return s[id];
     });
@@ -250,13 +277,16 @@
 
   // `ui` = { back(exerciseId), recorded() } supplied by render().
   function launchSequence(host, ex, ui) {
-    var lanes = resolveLanes(ex), scenarios = lanes.scenarios, idx = 0;
+    var lanes = resolveLanes(ex), scenarios = lanes.scenarios, idx = 0, played = [];
     function backButton() {
       var back = el("button.btn.primary", { type:"button", text:"Return to catalog", "data-team-return":"1" });
       back.addEventListener("click", function () { ui.back(ex.id); });
       return back;
     }
     function next(result) {
+      if (result && result.completed && result.team) {
+        played.push({ scenarioId:result.scenarioId, total:result.team.total, choices:result.team.choices, score:result.team.score });
+      }
       util.clear(host);
       if (result && result.cancelled) {
         host.appendChild(el("div.panel", {}, [
@@ -281,7 +311,7 @@
         return;
       }
       if (idx >= scenarios.length) {
-        markComplete(ex.id).then(function () {
+        markComplete(ex.id, played).then(function () {
           host.appendChild(el("div.panel", {}, [
             el("div.eyebrow", { text:"Relay complete" }),
             headline("Run the AAR before you disperse"),
@@ -423,7 +453,7 @@
 
     var top = el("div.panel");
     top.appendChild(el("div.eyebrow", { text:"Leader tie-in" }));
-    top.appendChild(el("p", { text:"The existing Squad Roster remains the single roster. Team Training stores only exercise-level completion counts—never another copy of Soldier names or individual scores. A saved team session keeps only the exercise names in the order you set." }));
+    top.appendChild(el("p", { text:"The existing Squad Roster remains the single roster. Team Training stores only exercise-level completion counts and the team's own lane results—never another copy of Soldier names or individual scores. A saved team session keeps only the exercise names in the order you set." }));
     var roster = el("button.btn.ghost", { type:"button", text:"Open Squad Roster" });
     roster.addEventListener("click", function () { location.hash = "#/leader"; });
     top.appendChild(roster); mount.appendChild(top);
@@ -433,6 +463,8 @@
     mount.appendChild(sessionsHost);
     var chainHost = el("div", { "data-team-chain":"1", style:"margin-top:10px" });
     mount.appendChild(chainHost);
+    var resultsHost = el("div", { "data-team-results-host":"1", style:"margin-top:10px" });
+    mount.appendChild(resultsHost);
 
     var filters = el("div.segmented", { role:"group", "aria-label":"Team-building phase" });
     [[0,"All"],[1,"Phase 1"],[2,"Phase 2"],[3,"Phase 3"]].forEach(function (pair) {
@@ -458,8 +490,71 @@
       recorded:function () {
         advanceChain();
         loadStats().then(function (s) { stats = s; if (catalogHost.isConnected) drawCatalog(); });
+        drawResults();
       }
     };
+
+    // ---- Leader results view ------------------------------------------------
+    // The team's results from this device, for the leader running the
+    // sessions: most recent runs first, and for scenario lanes the team score
+    // and decisions with the change since that lane's previous run, plus the
+    // leader-attribute dimensions the team earned the most and fewest points
+    // in across the recent lanes. Nothing is shown until a run is recorded.
+    async function drawResults(focusSel) {
+      var rows = await loadResults();
+      if (!resultsHost.isConnected) return;
+      util.clear(resultsHost);
+      if (!rows.length) return;
+      var panel = el("div.panel", { "data-team-results":"1" });
+      panel.appendChild(el("div.eyebrow", { text:"Leader view" }));
+      panel.appendChild(el("h3", { text:"Team results on this device", tabindex:"-1" }));
+      panel.appendChild(el("p.hint", { text:"What the team did in the exercises run on this device: a team score and the number of decisions for each scenario lane, and a completion for talk-through exercises. Results belong to the team, not to any one Soldier, and hold no names. The score is a study signal, not an official evaluation." }));
+      var day = function (ts) { return new Date(Number(ts)).toLocaleDateString(undefined, { day:"numeric", month:"short" }); };
+      var scTitle = function (id) { var sc = findScenario(id); return (sc && sc.title) || "Scenario lane"; };
+      // Totals across the lanes of the last 10 runs, by leader attribute.
+      var recent = rows.slice(-10), dims = {};
+      recent.forEach(function (r) { (r.lanes || []).forEach(function (l) { Object.keys(l.score || {}).forEach(function (k) { dims[k] = (dims[k] || 0) + (Number(l.score[k]) || 0); }); }); });
+      var dimKeys = Object.keys(dims);
+      if (dimKeys.length >= 2) {
+        dimKeys.sort(function (a, b) { return dims[b] - dims[a]; });
+        var hi = dimKeys[0], lo = dimKeys[dimKeys.length - 1];
+        if (dims[hi] !== dims[lo]) panel.appendChild(el("p", { "data-team-results-dims":"1" }, [
+          el("strong", { text:"Across recent lanes: " }),
+          document.createTextNode("most points in " + hi + " (" + dims[hi] + "), fewest in " + lo + " (" + dims[lo] + "). Worth a look in the AAR.")
+        ]));
+      }
+      var list = el("ul.team-results-list", { style:"list-style:none;padding:0;margin:8px 0 0" });
+      rows.slice(-8).reverse().forEach(function (r) {
+        var ex = exerciseById(r.id);
+        var li = el("li", { "data-team-result":r.id, style:"padding:8px 0;border-top:1px solid var(--line)" });
+        li.appendChild(el("div.stat", {}, [el("span.k", { text:ex ? ex.title : "An exercise this version does not have" }), el("span.v", { text:day(r.at) })]));
+        if (!(r.lanes || []).length) li.appendChild(el("p.hint", { style:"margin:2px 0 0", text:"Completed" }));
+        (r.lanes || []).forEach(function (l) {
+          var before = null;
+          for (var i = rows.indexOf(r) - 1; i >= 0 && before === null; i--) {
+            (rows[i].lanes || []).forEach(function (p) { if (before === null && p.scenarioId === l.scenarioId) before = p.total; });
+          }
+          var delta = before === null ? "" : (l.total > before ? " · up " + (l.total - before) + " from last time" : l.total < before ? " · down " + (before - l.total) + " from last time" : " · same as last time");
+          li.appendChild(el("p.hint", { style:"margin:2px 0 0", "data-team-lane":l.scenarioId, text:scTitle(l.scenarioId) + ": team score " + l.total + " across " + l.choices + (l.choices === 1 ? " decision" : " decisions") + delta }));
+        });
+        list.appendChild(li);
+      });
+      panel.appendChild(list);
+      if (rows.length > 8) panel.appendChild(el("p.hint", { text:"Showing the latest 8 of " + rows.length + " runs kept on this device." }));
+      var clear = el("button.btn.sm.ghost", { type:"button", text:"Clear team results", "data-team-results-clear":"1" });
+      clear.addEventListener("click", async function () {
+        if (G.modal && G.modal.confirm) {
+          var go = await G.modal.confirm("This removes the team results kept on this device. Completion counts on the exercise cards stay.", { title:"Clear team results?", okText:"Clear", danger:true });
+          if (!go) return;
+        }
+        try { await db.setSetting(RESULTS_KEY, []); } catch (e) {}
+        say("Team results cleared.");
+        drawResults();
+      });
+      panel.appendChild(clear);
+      resultsHost.appendChild(panel);
+      if (focusSel) { var n = resultsHost.querySelector(focusSel); try { if (n) n.focus(); } catch (e) {} }
+    }
 
     function begin(ex) {
       _running = ex.id;
@@ -704,13 +799,14 @@
     drawCatalog();
     drawChain();
     drawSessions();
+    drawResults();
     if (focusExercise) {
       var startBtn = catalogHost.querySelector('[data-team-start="' + focusExercise + '"]');
       try { if (startBtn) { startBtn.focus(); say("Back at the exercise list."); } } catch (e) {}
     }
   }
 
-  G.teamTraining = { render:render, CATALOG:CATALOG, KEY:KEY, SESSIONS_KEY:SESSIONS_KEY, _launchSequence:launchSequence, _findScenario:findScenario, _resolveLanes:resolveLanes, _teachBackPrompts:teachBackPrompts,
+  G.teamTraining = { render:render, CATALOG:CATALOG, KEY:KEY, SESSIONS_KEY:SESSIONS_KEY, RESULTS_KEY:RESULTS_KEY, _launchSequence:launchSequence, _findScenario:findScenario, _resolveLanes:resolveLanes, _teachBackPrompts:teachBackPrompts,
     // Study Rooms hand-off (see "Team sessions" above): the adapter Study
     // Rooms reads (also at G.roomHandoffAdapters["team-session"]) and the
     // payload builder the "Share to my room" buttons use.

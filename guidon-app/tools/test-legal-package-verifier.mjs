@@ -287,7 +287,11 @@ try {
     put(staleRoot, "guidon-app/web/index.html", "<html></html>");
     put(staleRoot, "guidon-app/dist/guidon-standalone.html", "<html></html>");
     put(staleRoot, "guidon-app/src/index.html", "<html>newer source</html>");
-    const past = new Date(Date.now() - 3600 * 1000), now = new Date();
+    // Every input gets an explicit time an hour or more away from "now". Leaving package.json at the time makeRepo wrote it
+    // made this flaky on CI (run 50374438922): the file system stamped it later than the Date() read just after, so it, not
+    // src/index.html, was the newest input, and the "current build" case below was refused as stale.
+    const t = Date.now(), oldest = new Date(t - 2 * 3600 * 1000), past = new Date(t - 3600 * 1000), now = new Date(t + 3600 * 1000);
+    utimesSync(path.join(staleRoot, "guidon-app/package.json"), oldest, oldest);
     for (const f of ["guidon-app/web/index.html", "guidon-app/dist/guidon-standalone.html"]) utimesSync(path.join(staleRoot, f), past, past);
     utimesSync(path.join(staleRoot, "guidon-app/src/index.html"), now, now);
     const sr = verify(staleRoot);

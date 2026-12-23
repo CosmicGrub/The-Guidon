@@ -309,7 +309,7 @@ window.G = window.G || {};
       // Android-WebView-specific), so the plain link from before is enough.
       const frame = el("iframe", {
         src: d.pdfAsset, title: d.citation + " — original PDF",
-        style: "width:100%;height:75vh;border:1px solid var(--line);border-radius:8px;background:var(--panel)",
+        style: "width:100%;height:75vh;height:75dvh;border:1px solid var(--line);border-radius:8px;background:var(--panel)",
       });
       stage.appendChild(frame);
       const dl = el("a.btn.sm.ghost", { href: d.pdfAsset, target: "_blank", rel: "noopener", text: "Open in a new tab", style: "margin-top:8px;display:inline-block" });

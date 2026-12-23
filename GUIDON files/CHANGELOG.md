@@ -2,7 +2,13 @@
 
 All notable changes to GUIDON will be documented in this file. Format loosely follows [Keep a Changelog](http://keepachangelog.com/). This is the technical record for developers - the app itself shows a short, plain-language summary of each release to Soldiers directly (G.whatsNew, src/index.html), not this file.
 
-## Unreleased (next release) - Linux desktop app, and every screen checked on the owner's Galaxy Z Fold5 and iPhone 17 Pro Max
+## Unreleased (on main, not yet in a release)
+
+- **In-app update detector** (PR #291): tap to check GitHub for a newer version. Held for v1.19.0 until the owner's Android signing key is available.
+- **In review (December 2026 roadmap wave, not merged):** #298 Study Rooms seat-takeover fix (close code 4006); #299 and #301 UX audit A1-A8 plus iOS 16px inputs; #300 stale-date test fix; #302 AR 710-4 (15 Apr 2026) re-derivation of the last AR 710-2 board cards plus property doctrine, lesson, scenario and form citations; #303 flow audit (sentences no longer set in capitals); #304 Board Simulator history and Mock Board trend on Readiness (`board:sim:history:v1`); #305 Team Training leader results view (`team:results:v1`). #303-#305 are stacked on #301.
+- **Docs refresh** (December 2026 roadmap review): ROADMAP's "Current version" line now says v1.18.1 was released on 2026-11-22; section 3b (AFT score tables) is marked resolved, since PR #237 (v1.16.0) ships the official tables; a new section 3h lists every follow-up earlier releases logged but did not fix, checked against `main`; GUIDON_PROJECT_MAP.md and GUIDON_STATE.json no longer quote v1.5.0 and v1.4.24 as current.
+
+## Unreleased, in review (PR #307) - Linux desktop app, and every screen checked on the owner's Galaxy Z Fold5 and iPhone 17 Pro Max
 
 Prepared 2026-12-19 on branch `claude/linux-fork-and-owner-devices`; not in a release yet. Goal from the owner: GUIDON must work on Windows, Linux, iOS and Android, with APKs for Android and the Home Screen web app (PWA) for iOS until sideloading is possible, and with the owner's own phones (Galaxy Z Fold5, iPhone 17 Pro Max) tested and benchmarked.
 
