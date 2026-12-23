@@ -7210,6 +7210,11 @@ window.G = window.G || {};
     return go ? shared : false;
   };
 
+  // What to say when a save comes back false. In the iPhone Home Screen app that
+  // is nearly always the Soldier closing the share sheet, which is not a fault
+  // to "try again" over; everywhere else the caller's own words stand.
+  util.notSaved = function (text) { return util.isIosHomeScreen() ? "Not saved." : text; };
+
   // Both resolve once Filesystem.writeFile (+ Share.share, on the native
   // branch) actually finish, not the instant the call is made — see task
   // #202: every native caller previously announced "downloaded" the instant
@@ -7301,7 +7306,7 @@ window.G = window.G || {};
       util.download(safeName + ".html", doc, "text/html").then((ok) => {
         if (!util.toast) return;
         if (ok === "cancelled") util.toast("Report saved to device — share cancelled.");
-        else util.toast(ok ? "Report saved — open it to view or print." : "Couldn't save the report. Try again.");
+        else util.toast(ok ? "Report saved — open it to view or print." : util.notSaved("Couldn't save the report. Try again."));
       });
       return;
     }
@@ -20349,7 +20354,7 @@ window.G = window.G || {};
           const all = store.userScenarios();
           if (!all.length) { util.toast("No authored scenarios to export."); return; }
           util.download("guidon-authored-" + new Date().toISOString().slice(0,10) + ".json", JSON.stringify(all, null, 2)).then((ok) => {
-            util.toast(ok ? "Exported " + all.length + " scenario(s)." : "Export failed — try again.");
+            util.toast(ok ? "Exported " + all.length + " scenario(s)." : util.notSaved("Export failed — try again."));
           });
         } }),
       ]));
@@ -20365,7 +20370,7 @@ window.G = window.G || {};
           el("div.meta", { text: (sc.tier || []).join(", ") + "  ·  " + Object.keys(sc.nodes || {}).length + " nodes  ·  id: " + sc.id }),
           el("div.btn-row", { style: "margin-top:10px" }, [
             el("button.btn.sm", { text: "Edit", onclick: () => openEditor(mount, sc, back) }),
-            el("button.btn.sm.ghost", { text: "Export", onclick: () => util.download(sc.id + ".json", JSON.stringify(sc, null, 2)).then((ok) => util.toast(ok ? "Exported " + sc.id + "." : "Export failed — try again.")) }),
+            el("button.btn.sm.ghost", { text: "Export", onclick: () => util.download(sc.id + ".json", JSON.stringify(sc, null, 2)).then((ok) => util.toast(ok ? "Exported " + sc.id + "." : util.notSaved("Export failed — try again."))) }),
             el("button.btn.sm", { gi: "play", giSize: 13, text: "Test", onclick: () => {
               const player = el("div"); mount.style.display = "none";
               document.getElementById("route").appendChild(player);
@@ -23448,7 +23453,7 @@ window.G = window.G || {};
           var bin = atob(window.GUIDON_DA4856_MAR2023_B64), len = bin.length, bytes = new Uint8Array(len);
           for (var i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
           util.downloadBinary("DA4856_MAR2023_current.pdf", bytes, "application/pdf").then(function (ok) {
-            if (util.toast) util.toast(ok ? "MAR 2023 form downloaded" : "Couldn't save the form — try again");
+            if (util.toast) util.toast(ok ? "MAR 2023 form downloaded" : util.notSaved("Couldn't save the form — try again"));
           });
         } catch (e) { if (util.toast) util.toast("Couldn't save the form — try again"); }
       });
@@ -24230,7 +24235,7 @@ window.G = window.G || {};
     const blob = { app: "GUIDON", kind: "idp", version: "0.60.0", exportedAt: new Date().toISOString(), goals: goals };
     if (util.download) {
       util.download("guidon-idp.json", JSON.stringify(blob, null, 2)).then((ok) => {
-        if (util.toast) util.toast(ok ? "IDP exported" : "Export failed — try again");
+        if (util.toast) util.toast(ok ? "IDP exported" : util.notSaved("Export failed — try again"));
       });
     } else {
       const a = document.createElement("a");
@@ -30534,7 +30539,7 @@ window.G = window.G || {};
                   const safeKey = badRow.k.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "entry";
                   const name = "guidon-kv-" + safeKey + "-" + new Date().toISOString().slice(0, 10) + ".json";
                   util.download(name, payload).then((ok) => {
-                    util.toast && util.toast(ok ? "Downloaded " + badRow.k + "." : "Download failed — try again.");
+                    util.toast && util.toast(ok ? "Downloaded " + badRow.k + "." : util.notSaved("Download failed — try again."));
                   });
                 });
                 item.appendChild(dlBtn);
@@ -30715,7 +30720,7 @@ window.G = window.G || {};
       healDlBtn.addEventListener("click", async () => {
         const all = await G.selfheal.recent();
         util.download("guidon-selfheal-log-" + new Date().toISOString().slice(0, 10) + ".json", JSON.stringify(all, null, 2)).then((ok) => {
-          util.toast && util.toast(ok ? "Downloaded " + all.length + " entr" + (all.length === 1 ? "y" : "ies") + "." : "Download failed — try again.");
+          util.toast && util.toast(ok ? "Downloaded " + all.length + " entr" + (all.length === 1 ? "y" : "ies") + "." : util.notSaved("Download failed — try again."));
         });
       });
       heal.appendChild(healToggle);
@@ -33585,7 +33590,7 @@ window.G = window.G || {};
       try {
         // "cancelled" (Android): the file was written but the share sheet was backed out of, so
         // there is no file the Soldier can reach yet - it is not "ready".
-        util.toast && util.toast(saved === false ? "Couldn't make the calendar file. Try again."
+        util.toast && util.toast(saved === false ? util.notSaved("Couldn't make the calendar file. Try again.")
           : saved === "cancelled" ? "Calendar file made, but not shared. Tap the button again to choose where it goes."
           : file.events + (file.events === 1 ? " date" : " dates") + " ready — open the file in your calendar app." + leftOut, saved === false ? undefined : 5000);
       } catch (e) {}

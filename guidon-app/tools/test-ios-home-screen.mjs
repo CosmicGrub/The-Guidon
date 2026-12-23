@@ -74,6 +74,19 @@ try {
     return { failed, at: await G.backup.getLastExportAt() };
   });
   check(closed.failed && !closed.at, "closing the sheet on a backup is not reported, or dated, as a backup made", () => JSON.stringify(closed));
+  // The same closed sheet on the screens that talk about it: no false "saved", and no false "couldn't".
+  await page.evaluate(() => { window.__said = []; const t = G.util.toast; G.util.toast = (m, ms) => { window.__said.push(String(m)); return t(m, ms); }; const a = G.util.announce; G.util.announce = (m) => { window.__said.push(String(m)); return a(m); }; });
+  const day = new Date(Date.now() + 9 * 864e5).toISOString().slice(0, 10);
+  await page.evaluate((date) => G.reminders.add({ kind: "board", label: "Board", date }), day);
+  await waitForRoute(page, "#/profile", { ready: ".rem-calendar button" });
+  await clickWhenStable(page, page.locator(".rem-calendar button").first());
+  check(await until(page, () => window.__said.includes("Not saved.")), "closing the sheet on the calendar file says Not saved, not that it failed", "wrong or no message for a closed calendar sheet");
+  await waitForRoute(page, "#/pt-planner", { ready: "[data-pt-export]" });
+  for (const [sel, name] of [["[data-pt-export]", "plan file"], ["[data-pt-export-sheet]", "leader sheet"]]) {
+    await page.evaluate(() => { window.__said.length = 0; });
+    await clickWhenStable(page, page.locator(sel));
+    check(await until(page, () => window.__said.includes("Not saved.")) && !(await page.evaluate(() => window.__said.some((m) => / saved\. Send| sheet saved/.test(m)))), "closing the sheet on the PT " + name + " never says it was saved", "the PT " + name + " message is wrong after a closed sheet");
+  }
   const kept = await page.evaluate(async () => { __sheet = ["save"]; __shared.length = 0; await G.backup.downloadAll(); return { name: __shared[0] && __shared[0].name, at: await G.backup.getLastExportAt() }; });
   check(/^guidon-backup-.*\.json$/.test(kept.name || "") && !!kept.at, "a backup that was saved is dated", () => JSON.stringify(kept));
 
@@ -112,6 +125,12 @@ try {
   await page.evaluate(() => { window.fetch = window.__realFetch; });
   await clickWhenStable(page, page.locator("#library-stage button", { hasText: "Try again" }));
   check(await until(page, () => document.querySelectorAll(".lib-page").length > 0), "text that is not saved yet says so, and Try again opens it", "Try again did not open the document");
+
+  // Text the site has replaced since this version: Try again could never work, so point at the update.
+  await page.evaluate(() => { const f = window.fetch; window.__realFetch = f; window.fetch = (u, o) => /^library\//.test(String(u)) ? Promise.resolve(new Response("", { status: 404 })) : f(u, o); G.library.DOCS.forEach((d) => { d.pages = null; }); G.library._openId = "adp-6-0"; location.hash = "#/home"; });
+  await waitForRoute(page, "#/library", { ready: "#library-stage [role=alert]" });
+  const replaced = await page.evaluate(() => { window.fetch = window.__realFetch; const s = document.getElementById("library-stage"); return { text: s.textContent, link: !!s.querySelector('a[href="#/share"]') }; });
+  check(/newer version/.test(replaced.text) && !/Connect to the internet|Try again/.test(replaced.text) && replaced.link, "text the site has replaced points at the update, not at the signal", () => JSON.stringify(replaced));
 
   // ---- 3. Original PDF: the whole file to the share sheet, never a one-page frame ----
   await clickWhenStable(page, page.locator("button.tab", { hasText: "Original PDF" }));
@@ -167,7 +186,7 @@ try {
   check(asked.includes("./index.html") && ICON_TARGETS.every((t) => asked.includes("./icons/" + t.file)),
     "...while the app itself and its icons are always downloaded fresh", () => JSON.stringify(asked));
 
-  expectNoConsoleNoise(noise, { ignore: [/library: offline/, /ERR_INTERNET_DISCONNECTED/] });
+  expectNoConsoleNoise(noise, { ignore: [/library: offline/, /library: library text: 404/, /ERR_INTERNET_DISCONNECTED/] });
 } finally {
   try { rmSync(overlay, { recursive: true, force: true }); } catch (e) { /* temp folder; the OS clears it eventually */ }
 }

@@ -55,7 +55,7 @@ window.G = window.G || {};
   let residentDoc = null;
   async function loadPages(d) {
     const res = await fetch(d.pagesAsset);
-    if (!res.ok) throw new Error("library text: " + res.status);
+    if (!res.ok) throw Object.assign(new Error("library text: " + res.status), { status: res.status });
     const pages = await res.json();
     if (!Array.isArray(pages) || pages.length !== d.pagesLength) throw new Error("library text: incomplete");
     if (activeDoc !== d.id) return; // backed out while it loaded
@@ -195,7 +195,16 @@ window.G = window.G || {};
         console.warn("library:", e && e.message);
         if (!stage.isConnected) return;
         util.clear(stage);
-        stage.appendChild(el("p", { role: "alert", text: "This publication isn't saved on this device yet. Connect to the internet once, then try again." }));
+        // 404 with a signal: the site has newer text under a new file name, so
+        // only updating GUIDON can open it. Trying again never would.
+        const replaced = e && e.status === 404;
+        stage.appendChild(el("p", { role: "alert", text: replaced
+          ? "There is a newer version of this publication. Open Share & Install to update GUIDON, then open it again."
+          : "This publication isn't saved on this device yet. Connect to the internet once, then try again." }));
+        if (replaced) {
+          stage.appendChild(el("a.btn.sm", { href: "#/share", text: "Open Share & Install" }));
+          return;
+        }
         const again = el("button.btn.sm", { type: "button", text: "Try again" });
         again.addEventListener("click", () => renderNative(stage, d));
         stage.appendChild(again);
