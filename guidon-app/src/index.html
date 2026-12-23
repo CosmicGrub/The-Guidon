@@ -31069,7 +31069,7 @@ window.G = window.G || {};
         .slice().sort((a, b) => G.whatsNew.cmpVersion(b.version, a.version));
       if (!sorted.length) return;
       const whatsNewLink = el("button.btn.sm.ghost", { type: "button", gi: "star", giSize: 14, text: "See what's new", style: "margin-bottom:12px" });
-      whatsNewLink.addEventListener("click", () => G.whatsNew.show(sorted));
+      whatsNewLink.addEventListener("click", () => G.whatsNew.show(sorted, { history: true }));
       mount.appendChild(whatsNewLink);
     })();
 
@@ -39724,7 +39724,7 @@ window.G = window.G || {};
         const notes = (G.whatsNew && Array.isArray(G.whatsNew.RELEASE_NOTES)) ? G.whatsNew.RELEASE_NOTES : [];
         const sorted = notes.filter((n) => n && n.version && Array.isArray(n.highlights) && n.highlights.length)
           .slice().sort((a, b) => G.whatsNew.cmpVersion(b.version, a.version));
-        if (sorted.length) G.whatsNew.show(sorted);
+        if (sorted.length) G.whatsNew.show(sorted, { history: true });
       });
       pn.appendChild(whatsNewLink);
       // P1 of the "No server, ever" promise: the short form of #/privacy's
@@ -43094,7 +43094,12 @@ window.G = window.G || {};
     // and anything older waits behind an "Earlier updates" control, so
     // someone who is five versions behind gets the whole story without a
     // wall of text landing on them at launch.
-    show(entries) {
+    // opts.history: opened on demand with EVERY release, seen or not, so the
+    // older ones are headed "Release history" instead of being called new.
+    show(entries, opts) {
+      // One panel at a time: the boot check reads storage first, so it can
+      // finish after a Soldier has already opened the panel themselves.
+      if (document.querySelector(".whatsnew-box")) return;
       const all = (Array.isArray(entries) ? entries : [entries]).filter(Boolean);
       if (!all.length) return;
       const entry = all[0];
@@ -43124,7 +43129,7 @@ window.G = window.G || {};
           wrap.appendChild(bulletList(e));
           return wrap;
         };
-        body.appendChild(el("div.eyebrow", { text: "Also new since you last updated", style: "margin-top:4px" }));
+        body.appendChild(el("div.eyebrow", { text: opts && opts.history ? "Release history" : "Also new since you last updated", style: "margin-top:4px" }));
         open.forEach((e) => body.appendChild(section(e)));
         if (later.length) {
           const more = el("details.whatsnew-more", { style: "margin:4px 0 10px" });

@@ -334,6 +334,28 @@ onDemand = await panelState();
   : bad("(11) #/share on-demand button: found=" + shareBtnFound + ", panel=" + JSON.stringify(onDemand));
 if (onDemand.present) { await page.keyboard.press("Escape"); await panelGone(); }
 
+// Every release is listed here, seen or not, so it must not be sold as new.
+await page.evaluate(() => { const N = window.G.whatsNew; N.show(N.RELEASE_NOTES.slice().sort((a, b) => N.cmpVersion(b.version, a.version))); });
+await panelShown();
+const missedText = await page.evaluate(() => document.querySelector(".whatsnew-box").textContent);
+await page.keyboard.press("Escape"); await panelGone();
+await page.evaluate(() => { location.hash = "#/settings"; });
+await until(page, () => !!document.querySelector("h2") && document.querySelector("h2").textContent === "Settings");
+await findAndClickWhatsNewBtn();
+await panelShown();
+const historyText = await page.evaluate(() => (document.querySelector(".whatsnew-box") || {}).textContent || "");
+/Also new since you last updated/.test(missedText) && historyText && !/since you last updated/.test(historyText) && /Release history/.test(historyText)
+  ? ok('(11) opened on demand the older entries are headed "Release history"; only the after-an-update panel says "Also new since you last updated"')
+  : bad("(11) on-demand heading: " + JSON.stringify(historyText.slice(0, 200)));
+// The boot check can finish while the panel is already open: one panel, not two.
+const stacked = await page.evaluate(() => { const N = window.G.whatsNew; N.show(N.RELEASE_NOTES.slice(0, 1)); return document.querySelectorAll(".whatsnew-box").length; });
+stacked === 1 ? ok("(11) a second request while the panel is open does not stack another one on top") : bad("(11) " + stacked + " What's New panels are open at once");
+await page.keyboard.press("Escape"); await panelGone();
+const reopened = await findAndClickWhatsNewBtn();
+await panelShown();
+(reopened && (await panelState()).present) ? ok("(11) and it opens again after being closed") : bad("(11) the panel does not reopen after being closed");
+for (let i = 0; i < 3 && (await panelState()).present; i++) { await page.keyboard.press("Escape"); await panelGone(); }
+
 // ============================================================
 // 12) The entries the app holds ARE the data file's entries. Every release
 //     entry lives in src/data/whats-new.json (tools/whats-new-rules.mjs is its
