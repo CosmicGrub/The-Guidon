@@ -262,7 +262,13 @@ const scenarios = (data.scenarios && Array.isArray(data.scenarios.scenarios)) ? 
 if (scenarios.length) {
   let bad0 = 0, withDoctrine = 0;
   scenarios.forEach((sc, i) => {
-    if (!Array.isArray(sc.doctrine) || sc.doctrine.length === 0) return; // not every scenario cites doctrine
+    if (sc.doctrine === undefined || sc.doctrine === null) return; // not every scenario cites doctrine
+    if (!Array.isArray(sc.doctrine)) { // a bare object or string is the old shape, not "no citation"
+      checkCitationArray("doctrine", sc.doctrine, `scenarios.scenarios[${i}]${sc.id ? ` ("${sc.id}")` : ""}${sc.__pack ? ` [from ${sc.__pack}]` : ""}`);
+      bad0++;
+      return;
+    }
+    if (sc.doctrine.length === 0) return;
     // A small, distinct scenario family (the "sc-e3-*" set) uses `doctrine`
     // as a plain array of topic-tag strings (e.g. ["army-values","discipline"]),
     // not citation objects - a real, pre-existing schema split this lint must
