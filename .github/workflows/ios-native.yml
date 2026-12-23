@@ -52,7 +52,9 @@ jobs:
 
   app:
     name: Build, drive on a Simulator, package
-    runs-on: macos-26
+    # The Intel image has the same Xcode. GitHub twice dropped this job for lack of
+    # free Apple Silicon Macs, and using it also leaves those for ios.yml.
+    runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
