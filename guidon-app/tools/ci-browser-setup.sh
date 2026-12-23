@@ -20,11 +20,27 @@
 # 4 minutes still use 12 of the job's 15 minutes and the job fails, now with a
 # clear "re-run the job" message instead of a bare cancellation. apt resumes a
 # partly downloaded package, so each attempt starts where the last one stopped.
-# Untested against a genuinely slow mirror (none is available on demand); the
-# normal path is exercised by every CI run.
+# Seen for real on 2026-12-23, a dozen jobs in one day: 5.6 MB took minutes, and
+# the killed attempt's apt-get kept the dpkg lock, so attempts 2 and 3 only ever
+# waited for it. The runner image already had every library Chromium needs; the
+# download was fonts for other scripts and small Pango updates. So after a
+# failed attempt Chromium is installed and started: if it starts, the job goes
+# on with a warning. If it does not, a library really is missing and we retry.
 set -uo pipefail
 
 mode="${1:-}"
+
+# Starts the installed Chromium and draws one page; false if a library is missing.
+chromium_starts() {
+  npx playwright install chromium && timeout --kill-after=5 60 node --input-type=module -e '
+    import { chromium } from "playwright";
+    const b = await chromium.launch();
+    const p = await b.newPage();
+    await p.setContent("<p id=t>GUIDON</p>");
+    const w = await p.evaluate(() => document.getElementById("t").getBoundingClientRect().height);
+    await b.close();
+    process.exit(w > 0 ? 0 : 1);'
+}
 
 patient_apt() {
   printf '%s\n' \
@@ -50,7 +66,11 @@ case "$mode" in
     ok=0
     for attempt in 1 2 3; do
       if timeout --kill-after=15 240 npx playwright install-deps chromium; then ok=1; break; fi
-      echo "::warning::browser system libraries: attempt ${attempt} of 3 failed or took over 4 minutes (a slow package mirror?); trying again"
+      echo "::warning::browser system libraries: attempt ${attempt} of 3 failed or took over 4 minutes (a slow package mirror?)"
+      if chromium_starts; then
+        echo "::warning::Chromium starts with the libraries already on this runner - going on without the extra packages"
+        exit 0
+      fi
       sleep 5
     done
     if [ "$ok" != 1 ]; then
