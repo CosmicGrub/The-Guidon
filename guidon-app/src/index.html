@@ -40339,7 +40339,7 @@ window.G = window.G || {};
     prefGrid.appendChild(tierPanel);
 
     // forms fill mode
-    const fmPanel = el("div.panel", { id: "settings-formsmode-panel", style: "margin-top:12px" });
+    const fmPanel = el("div.panel", { id: "settings-formsmode-panel", tabindex: "-1", style: "margin-top:12px" });
     fmPanel.appendChild(el("label", { text: "Forms fill mode" }));
     const fmSeg = el("div.segmented");
     // Roadmap audit (Tier 3 batch 2): a third option here, "pdf-overlay"
@@ -40542,7 +40542,7 @@ window.G = window.G || {};
       if (scrollToSelector) {
         setTimeout(() => {
           const target = settingsAdvancedWrap.querySelector(scrollToSelector);
-          if (target && target.scrollIntoView) target.scrollIntoView({ block: "center", behavior: "smooth" });
+          if (target && target.scrollIntoView) target.scrollIntoView({ block: "center", behavior: util.prefersReducedMotion() ? "auto" : "smooth" });
           if (target && target.focus) target.focus({ preventScroll: true });
           util.announce("Advanced settings opened.");
         }, 60);
