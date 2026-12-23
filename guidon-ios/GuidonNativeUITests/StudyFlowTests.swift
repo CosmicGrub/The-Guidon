@@ -45,7 +45,7 @@ final class StudyFlowTests: XCTestCase {
         shoot("04-set-complete")
         app.buttons["drillDone"].tap()
         XCTAssertTrue(app.staticTexts["1-day streak"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["13 cards today"].exists)
+        XCTAssertTrue(app.staticTexts["13 answered today"].exists)
         shoot("05-today-after-study")
 
         XCUIDevice.shared.press(.home)
@@ -53,7 +53,7 @@ final class StudyFlowTests: XCTestCase {
         app.terminate()
         app.launchArguments = []
         app.launch()
-        XCTAssertTrue(app.staticTexts["13 cards today"].waitForExistence(timeout: 15), "progress was lost on relaunch")
+        XCTAssertTrue(app.staticTexts["13 answered today"].waitForExistence(timeout: 15), "progress was lost on relaunch")
     }
 
     func testSwipeGradesACard() {
@@ -109,9 +109,7 @@ final class StudyFlowTests: XCTestCase {
 
     func testDarkAndLargestTextStillWork() {
         app.terminate()
-        app.launchArguments = ["-resetForUITests", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
-        XCUIDevice.shared.appearance = .dark
-        defer { XCUIDevice.shared.appearance = .light }
+        app.launchArguments = ["-resetForUITests", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL", "-appearance", "dark"]
         app.launch()
         XCTAssertTrue(app.buttons["startStudy"].waitForExistence(timeout: 15))
         shoot("15-today-dark-large-text")
@@ -121,5 +119,28 @@ final class StudyFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["grade-3"].isHittable)
         sleep(1)
         shoot("16-card-dark-large-text")
+    }
+
+    func testDarkScreens() {
+        app.terminate()
+        app.launchArguments = ["-resetForUITests", "-appearance", "dark"]
+        app.launch()
+        XCTAssertTrue(app.buttons["startStudy"].waitForExistence(timeout: 15))
+        shoot("17-today-dark")
+        app.tabBars.buttons["Board"].tap()
+        XCTAssertTrue(app.buttons["startDrill"].waitForExistence(timeout: 15))
+        shoot("18-board-dark")
+        app.tabBars.buttons["Scenarios"].tap()
+        tap(app.staticTexts["The Chronically Late Soldier"].firstMatch)
+        tap(app.buttons["choice-2"])
+        XCTAssertTrue(app.buttons["scenarioContinue"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("19-scenario-dark")
+        app.buttons["Close"].firstMatch.tap()
+        tap(app.buttons["Leave"].firstMatch)
+        app.tabBars.buttons["Today"].tap()
+        tap(app.buttons["Settings"])
+        XCTAssertTrue(app.switches["Lock with Face ID"].waitForExistence(timeout: 5))
+        shoot("20-settings-dark")
     }
 }

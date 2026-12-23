@@ -108,7 +108,7 @@ private struct WeekPanel: View {
                 HStack {
                     Text(streak == 0 ? "No streak yet" : "\(streak)-day streak").font(.headline)
                     Spacer()
-                    Text("\(days.last?.count ?? 0) cards today").foregroundStyle(Theme.secondary)
+                    Text("\(days.last?.count ?? 0) answered today").foregroundStyle(Theme.secondary)
                 }
                 HStack(alignment: .bottom, spacing: 8) {
                     ForEach(days, id: \.date) { day in
@@ -123,7 +123,7 @@ private struct WeekPanel: View {
                 }
                 .frame(height: 68, alignment: .bottom)
                 .accessibilityElement()
-                .accessibilityLabel("Last seven days: \(days.reduce(0) { $0 + $1.count }) cards studied on \(days.count { $0.count > 0 }) days")
+                .accessibilityLabel("Last seven days: \(days.reduce(0) { $0 + $1.count }) answers on \(days.count { $0.count > 0 }) days")
             }
         }
     }

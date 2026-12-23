@@ -82,7 +82,8 @@ struct ScenarioPlayer: View {
             .opacity(run.picked == nil || isPicked || isAnswer ? 1 : 0.5)
         }
         .buttonStyle(.plain)
-        .disabled(run.picked != nil)
+        // Not .disabled, which would also fade the choice the feedback is about.
+        .allowsHitTesting(run.picked == nil)
         .accessibilityIdentifier("choice-\(index)")
     }
 
@@ -107,12 +108,12 @@ struct ScenarioPlayer: View {
                 Button("Try again") { run = ScenarioRun(scenario) }.font(.headline).frame(maxWidth: .infinity, minHeight: 52)
                 Button("Done") { dismiss() }.buttonStyle(PrimaryButtonStyle()).accessibilityIdentifier("scenarioDone")
             }
-            .padding(.horizontal).padding(.vertical, 8).background(.bar)
+            .padding(.horizontal).padding(.vertical, 8).background(Theme.background)
         } else if run.picked != nil {
             Button("Continue") { withAnimation(.snappy) { run.advance() } }
                 .buttonStyle(PrimaryButtonStyle())
                 .accessibilityIdentifier("scenarioContinue")
-                .padding(.horizontal).padding(.vertical, 8).background(.bar)
+                .padding(.horizontal).padding(.vertical, 8).background(Theme.background)
         }
     }
 }

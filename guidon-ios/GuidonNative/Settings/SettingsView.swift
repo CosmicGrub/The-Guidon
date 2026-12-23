@@ -6,6 +6,7 @@ struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(AppLock.self) private var lock
     @Environment(\.dismiss) private var dismiss
+    @AppStorage(Appearance.key) private var appearance = Appearance.system
     @AppStorage("reminderOn") private var reminderOn = false
     @AppStorage("reminderMinutes") private var reminderMinutes = 19 * 60
     @State private var importing = false
@@ -24,6 +25,7 @@ struct SettingsView: View {
                 }
                 .listRowBackground(Theme.panel)
             }
+            .tint(.accentColor)
             .paperBackground()
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
@@ -61,6 +63,9 @@ struct SettingsView: View {
     private var phone: some View {
         @Bindable var model = model
         return Section("This phone") {
+            Picker("Appearance", selection: $appearance) {
+                ForEach(Appearance.allCases, id: \.self) { Text($0.title) }
+            }
             Toggle("Lock with Face ID", isOn: Binding(get: { model.lockEnabled }, set: { setLock($0) }))
             Toggle("Vibration", isOn: $model.hapticsEnabled)
             Toggle("Daily study reminder", isOn: Binding(get: { reminderOn }, set: { setReminder(on: $0) }))

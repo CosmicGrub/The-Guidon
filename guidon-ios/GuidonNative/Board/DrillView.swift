@@ -7,6 +7,7 @@ struct DrillView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var session: DrillSession?
     @State private var isFlipped = false
     @State private var drag: CGFloat = 0
@@ -73,7 +74,8 @@ struct DrillView: View {
 
     @ViewBuilder private func controls(_ card: Card) -> some View {
         if isFlipped {
-            HStack(spacing: 8) {
+            // Two by two at the largest text sizes, where four across breaks "Somewhat" in half.
+            LazyVGrid(columns: Array(repeating: GridItem(spacing: 8), count: typeSize.isAccessibilitySize ? 2 : 4), spacing: 8) {
                 ForEach(Grade.allCases, id: \.self) { grade in
                     Button { self.grade(card, grade) } label: {
                         VStack(spacing: 6) {
@@ -181,7 +183,8 @@ private struct CardFace: View {
     private var answer: some View {
         VStack(alignment: .leading, spacing: 18) {
             Text(card.question).font(.subheadline).foregroundStyle(Theme.secondary)
-            Text(card.answer).font(.system(.title3, design: .serif, weight: .semibold))
+            // A one-line answer can shout. A paragraph has to be readable.
+            Text(card.answer).font(.system(.title3, design: .serif, weight: card.answer.count > 160 ? .regular : .semibold))
             if let board = card.boardAnswer, board != card.answer { section("Say it to the board") { Text(board) } }
             if let points = card.keyPoints { section("Key points") { BulletList(items: points) } }
             SourceList(sources: card.sources)
@@ -222,6 +225,6 @@ private struct DrillSummary: View {
     private var summary: String {
         let repeats = session.graded.count - session.recalledCount
         let cards = session.cardCount == 1 ? "1 card" : "\(session.cardCount) cards"
-        return repeats == 0 ? "You knew all \(cards) the first time." : "You worked through \(cards). \(repeats == 1 ? "One answer needed" : "\(repeats) answers needed") another look, so those come back sooner."
+        return repeats == 0 ? "You knew all \(cards) the first time." : "You worked through \(cards). \(repeats == 1 ? "One answer needed another look, so that card comes" : "\(repeats) answers needed another look, so those cards come") back sooner."
     }
 }

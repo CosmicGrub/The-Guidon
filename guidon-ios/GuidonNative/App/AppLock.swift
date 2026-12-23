@@ -73,6 +73,7 @@ final class AppLock {
 
 struct LockCover: View {
     let lock: AppLock
+    @AppStorage(Appearance.key) private var appearance = Appearance.system
 
     var body: some View {
         ZStack {
@@ -86,5 +87,6 @@ struct LockCover: View {
             }
         }
         .accessibilityAddTraits(.isModal)
+        .preferredColorScheme(appearance.colorScheme)
     }
 }

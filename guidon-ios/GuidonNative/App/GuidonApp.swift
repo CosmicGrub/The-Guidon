@@ -20,6 +20,7 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var tab = Tab.today
     @State private var lock = AppLock()
+    @AppStorage(Appearance.key) private var appearance = Appearance.system
 
     var body: some View {
         TabView(selection: $tab) {
@@ -29,6 +30,7 @@ struct RootView: View {
             SwiftUI.Tab("Reference", systemImage: "books.vertical", value: Tab.reference) { ReferenceView() }
         }
         .environment(lock)
+        .preferredColorScheme(appearance.colorScheme)
         .alert("Something needs your attention", isPresented: Binding(get: { model.problem != nil }, set: { if !$0 { model.problem = nil } })) {
             Button("OK") {}
         } message: { Text(model.problem ?? "") }
