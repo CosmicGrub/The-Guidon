@@ -72,7 +72,7 @@ private func card(_ id: String, _ category: String = "A") -> Card {
     let utc: Calendar = { var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "UTC")!; return c }()
 
     @Test func streakGrowsByDayAndResetsAfterAGap() {
-        var p = Progress()
+        var p = StudyProgress()
         for h in [0.0, 1, 24, 48] { p.grade(card("a"), .knowIt, now: hours(h), calendar: utc) }
         #expect(p.streak.count == 3)
         #expect(p.streak.current(at: hours(72), calendar: utc) == 3)
@@ -84,7 +84,7 @@ private func card(_ id: String, _ category: String = "A") -> Card {
     }
 
     @Test func boardCountdownCountsCalendarDays() {
-        var p = Progress()
+        var p = StudyProgress()
         #expect(p.daysUntilBoard(from: t0, calendar: utc) == nil)
         p.boardDay = LocalDay.string(hours(24 * 10), utc)
         #expect(p.daysUntilBoard(from: t0, calendar: utc) == 10)
@@ -92,17 +92,17 @@ private func card(_ id: String, _ category: String = "A") -> Card {
     }
 
     @Test func survivesSavingAndLoading() throws {
-        var p = Progress()
+        var p = StudyProgress()
         p.grade(card("a"), .downCold, now: t0); p.toggleStar("a"); p.mosOptIn = ["92A"]
-        #expect(try JSONDecoder().decode(Progress.self, from: JSONEncoder().encode(p)) == p)
+        #expect(try JSONDecoder().decode(StudyProgress.self, from: JSONEncoder().encode(p)) == p)
     }
 
     @Test func aSavedCopyRestoresOntoAFreshPhone() throws {
-        var p = Progress()
+        var p = StudyProgress()
         p.grade(card("a"), .knowIt, now: t0); p.toggleStar("b"); p.boardDay = "2027-01-01"; p.tier = "E5"
         p.record(.init(scenarioID: "s", title: "S", date: t0, total: 3, percent: nil))
         let data = try JSONEncoder().encode(SavedCopy(progress: p, savedAt: t0))
-        var fresh = Progress()
+        var fresh = StudyProgress()
         let added = fresh.merge(try #require(SavedCopy.read(data)).progress)
         #expect(added.cards == 2 && added.attempts == 1)
         #expect(fresh == p)
@@ -153,7 +153,7 @@ private func card(_ id: String, _ category: String = "A") -> Card {
         let b = try backup(sample)
         #expect(b.exportedAt != nil)
         #expect(b.skipped == 2)
-        var p = Progress()
+        var p = StudyProgress()
         let s = b.merge(into: &p, knownCards: ["bq1", "bq2"], knownMOS: ["92A", "68W"])
         #expect(s == .init(cards: 1, attempts: 2, skipped: 2))
         #expect(p.reviews["bq1"]?.starred == true)
@@ -168,7 +168,7 @@ private func card(_ id: String, _ category: String = "A") -> Card {
 
     @Test func newerStudyOnThisPhoneWins() throws {
         let b = try backup(sample)
-        var p = Progress()
+        var p = StudyProgress()
         let local = ReviewState(reps: 5, interval: 10, due: b.reviews["bq1"]!.lastReviewed + 11 * Scheduler.day, lastGrade: 3)
         p.reviews["bq1"] = local
         _ = b.merge(into: &p, knownCards: ["bq1"], knownMOS: [])

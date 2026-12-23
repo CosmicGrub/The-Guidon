@@ -70,7 +70,7 @@ struct TodayView: View {
         }
     }
 
-    private func lastScenario(_ attempt: Progress.Attempt) -> some View {
+    private func lastScenario(_ attempt: StudyProgress.Attempt) -> some View {
         Button { tab = .scenarios } label: {
             Panel {
                 VStack(alignment: .leading, spacing: 4) {
@@ -90,7 +90,7 @@ extension DrillRequest: @retroactive Identifiable {
 
 /// The last seven days, so a streak is something you can see.
 private struct WeekPanel: View {
-    let progress: Progress
+    let progress: StudyProgress
 
     private var days: [(date: Date, count: Int)] {
         (0..<7).reversed().map { back in
@@ -101,7 +101,7 @@ private struct WeekPanel: View {
 
     var body: some View {
         let streak = progress.streak.current(at: .now)
-        let days = days
+        let days = self.days
         let most = max(days.map(\.count).max() ?? 0, 1)
         Panel {
             VStack(alignment: .leading, spacing: 14) {

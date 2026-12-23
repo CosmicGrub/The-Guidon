@@ -19,7 +19,7 @@ struct BoardView: View {
         let now = Date.now
         let request = DrillRequest(pool: pool, level: level)
         let matching = model.cards.filter { request.matches($0, state: model.progress.reviews[$0.id], now: now) }
-        let topics = topics(matching)
+        let topics = self.topics(matching)
         NavigationStack {
             List {
                 Section {

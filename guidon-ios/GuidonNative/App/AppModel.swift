@@ -10,7 +10,7 @@ final class AppModel {
     private(set) var content: StudyContent?
     private(set) var search: SearchIndex?
     private(set) var loadTime: Duration?
-    private(set) var progress = Progress()
+    private(set) var progress = StudyProgress()
     /// A plain-language message for something that did not work.
     var problem: String?
 
@@ -162,7 +162,7 @@ final class AppModel {
 
 /// One JSON file in Application Support, replaced in a single step on every save.
 struct ProgressStore {
-    enum Loaded { case none, loaded(Progress), setAside, unreadable }
+    enum Loaded { case none, loaded(StudyProgress), setAside, unreadable }
 
     static var defaultURL: URL { URL.applicationSupportDirectory.appending(path: "progress.json") }
     let url: URL
@@ -170,13 +170,13 @@ struct ProgressStore {
     func load() -> Loaded {
         guard FileManager.default.fileExists(atPath: url.path) else { return .none }
         guard let data = try? Data(contentsOf: url) else { return .unreadable }
-        if let progress = try? JSONDecoder().decode(Progress.self, from: data) { return .loaded(progress) }
+        if let progress = try? JSONDecoder().decode(StudyProgress.self, from: data) { return .loaded(progress) }
         let aside = url.deletingLastPathComponent().appending(path: "progress-damaged-\(Int(Date.now.timeIntervalSince1970)).json")
         do { try FileManager.default.moveItem(at: url, to: aside) } catch { return .unreadable }
         return .setAside
     }
 
-    func save(_ progress: Progress) throws {
+    func save(_ progress: StudyProgress) throws {
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try JSONEncoder().encode(progress).write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }

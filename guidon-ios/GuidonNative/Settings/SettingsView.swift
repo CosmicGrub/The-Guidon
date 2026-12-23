@@ -61,11 +61,11 @@ struct SettingsView: View {
     private var phone: some View {
         @Bindable var model = model
         return Section("This phone") {
-            Toggle("Lock with Face ID", isOn: Binding(get: { model.lockEnabled }, set: setLock))
+            Toggle("Lock with Face ID", isOn: Binding(get: { model.lockEnabled }, set: { setLock($0) }))
             Toggle("Vibration", isOn: $model.hapticsEnabled)
             Toggle("Daily study reminder", isOn: Binding(get: { reminderOn }, set: { setReminder(on: $0) }))
             if reminderOn {
-                DatePicker("Remind me at", selection: Binding(get: reminderTime, set: { date in
+                DatePicker("Remind me at", selection: Binding(get: { reminderTime() }, set: { date in
                     let c = Calendar.current.dateComponents([.hour, .minute], from: date)
                     reminderMinutes = (c.hour ?? 19) * 60 + (c.minute ?? 0)
                     setReminder(on: true)

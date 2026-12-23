@@ -1,7 +1,7 @@
 import Foundation
 
 /// Everything the Soldier has built up on this phone. Stored as one JSON file.
-public struct Progress: Codable, Equatable, Sendable {
+public struct StudyProgress: Codable, Equatable, Sendable {
     public struct Attempt: Codable, Equatable, Sendable, Identifiable {
         public var id: String
         public var scenarioID: String
@@ -59,7 +59,7 @@ public struct Progress: Codable, Equatable, Sendable {
     /// Adds another copy of someone's progress to this one. For each card the
     /// more recent review wins, so restoring twice, or after studying here,
     /// never moves progress backwards.
-    public mutating func merge(_ other: Progress) -> (cards: Int, attempts: Int) {
+    public mutating func merge(_ other: StudyProgress) -> (cards: Int, attempts: Int) {
         var cards = 0
         for (id, theirs) in other.reviews {
             guard var ours = reviews[id] else {
@@ -155,9 +155,9 @@ public struct SavedCopy: Codable, Sendable {
     public static let formatName = "guidon.native/v1"
     public var format: String
     public var savedAt: Date
-    public var progress: Progress
+    public var progress: StudyProgress
 
-    public init(progress: Progress, savedAt: Date) {
+    public init(progress: StudyProgress, savedAt: Date) {
         format = Self.formatName
         self.savedAt = savedAt
         self.progress = progress

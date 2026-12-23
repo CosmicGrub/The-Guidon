@@ -27,7 +27,7 @@ public struct WebBackup: Sendable {
 
     public private(set) var exportedAt: Date?
     public private(set) var reviews: [String: ReviewState] = [:]
-    public private(set) var attempts: [Progress.Attempt] = []
+    public private(set) var attempts: [StudyProgress.Attempt] = []
     public private(set) var streak: Streak?
     public private(set) var boardDay: String?
     public private(set) var mosOptIn: Set<String> = []
@@ -81,9 +81,9 @@ public struct WebBackup: Sendable {
         }
     }
 
-    /// Adds the backup to what is already on this phone; see `Progress.merge`.
-    public func merge(into progress: inout Progress, knownCards: Set<String>, knownMOS: [String]) -> Summary {
-        var theirs = Progress()
+    /// Adds the backup to what is already on this phone; see `StudyProgress.merge`.
+    public func merge(into progress: inout StudyProgress, knownCards: Set<String>, knownMOS: [String]) -> Summary {
+        var theirs = StudyProgress()
         theirs.reviews = reviews.filter { knownCards.contains($0.key) }
         theirs.attempts = attempts
         theirs.streak = streak ?? Streak()
