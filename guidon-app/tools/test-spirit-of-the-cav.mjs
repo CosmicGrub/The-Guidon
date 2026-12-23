@@ -97,7 +97,7 @@ const truth = await page.evaluate((probes) => {
     inCreedsDeck: bank.filter((q) => q.category === "Creeds" && (/^pb-spirit-cav-/.test(q.id) || /1st cavalry|first team|garryowen|spirit of the cav/i.test(q.q + " " + q.a))).map((q) => q.id),
     creed: (function () {
       const c = creeds.find((x) => x.id === "creed-spirit-of-the-cav");
-      return c ? { fullTextLength: String(c.fullText || "").length, ref: c.source && c.source[0] && c.source[0].pub, asOf: c.source && c.source[0] && c.source[0].edition, status: c.source && c.source[0] && c.source[0].status,
+      return c ? { fullTextLength: String(c.fullText || "").length, ref: c.source && c.source[0] && c.source[0].pub, edition: c.source && c.source[0] && c.source[0].edition, checkedOn: c.source && c.source[0] && c.source[0].checkedOn, status: c.source && c.source[0] && c.source[0].status,
         linkedBoardId: c.linkedBoardId, lineCount: Array.isArray(c.lines) ? c.lines.length : 0 } : null;
     })(),
   };
@@ -131,7 +131,7 @@ Object.keys(truth.facts).every((k) => truth.facts[k])
   ? ok("the cards teach the facts: First Team, the 1921 start at Fort Bliss, Garryowen and the 7th Cavalry, and what the song is")
   : bad("a heritage fact is missing from the card answers: " + JSON.stringify(truth.facts));
 
-truth.creed && truth.creed.fullTextLength === 0 && truth.creed.lineCount === 0 && officialSource(truth.creed.ref) && /^\d{4}-\d{2}-\d{2}$/.test(truth.creed.asOf || "") &&
+truth.creed && truth.creed.fullTextLength === 0 && truth.creed.lineCount === 0 && officialSource(truth.creed.ref) && /^\d{4}-\d{2}-\d{2}$/.test(truth.creed.checkedOn || "") && !truth.creed.edition &&
   truth.creed.status === "unit-tradition" && !truth.creed.linkedBoardId
   ? ok("the Creeds entry is title-and-history only, with a real source and the date it was checked")
   : bad("Creeds entry malformed: " + JSON.stringify(truth.creed));

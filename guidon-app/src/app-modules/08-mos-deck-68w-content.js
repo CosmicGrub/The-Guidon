@@ -78,8 +78,8 @@
       source: "DA PAM 611-21, MOS 68W; U.S. Army Medical Center of Excellence (MEDCoE/AMEDD) 68W course structure", concept: "68W AIT pipeline" },
     { id: "68w-fund-03", category: C.FUND, difficulty: "intermediate",
       q: "What civilian certification must a 68W earn and maintain, and under what regulation?",
-      a: "National Registry of Emergency Medical Technicians (NREMT) certification at the EMT-Basic level. The Army is currently the only U.S. service that requires its medics to earn and maintain this civilian EMT accreditation to stay MOS-qualified (MOSQ); a Soldier who does not pass may reattempt up to six times during training. AR 40-68 (Clinical Quality Management) governs the requirement.",
-      source: "AR 40-68, Clinical Quality Management", concept: "NREMT requirement" },
+      a: "National Registry of Emergency Medical Technicians (NREMT) certification, at a minimum at the EMT-Basic level, under AR 40-68 (Clinical Quality Management). Periodic recertification is mandatory. A 68W who fails to recertify is immediately suspended from duties that require the certification and has an extra 90 calendar days (180 for Army Reserve and National Guard) to get it back before being classified as not MOS qualified.",
+      source: "AR 40-68, Clinical Quality Management, para 4-3a(2)", concept: "NREMT requirement" },
     { id: "68w-fund-04", category: C.FUND, difficulty: "intermediate",
       q: "What does TC 8-800 (MEDIC) govern, and how does it connect to a 68W's civilian certification?",
       a: "TC 8-800, Medical Education and Demonstration of Individual Competence (MEDIC), gives commanders a structured program - Tables I through VIII - for unit-level combat medic sustainment training and skills validation. Completing Tables I-VII counts toward the continuing-education hours a 68W needs for NREMT recertification.",
@@ -172,8 +172,8 @@
 
     { id: "68w-award-01", category: C.AWARD, difficulty: "intermediate",
       q: "What does a Soldier need to earn the Combat Medical Badge (CMB)?",
-      a: "Hold a qualifying MOS (the 11-series, 18-series, or 68-series); be assigned or attached to a qualifying infantry, ranger, or Special Forces unit of brigade size or smaller, or to a medical unit organic or attached to one of those units; and perform medical duties while personally engaged by the enemy in active ground combat.",
-      source: "AR 600-8-22 (19 Jan 2024), para 8-7", concept: "Combat Medical Badge criteria" },
+      a: "Be medical personnel (Army Medical Department, or Navy or Air Force medical, colonel/O-6 and below); be assigned to, attached to, or under the operational control of a ground combat arms or combat aviation unit of brigade size or smaller; and satisfactorily perform medical duties while that unit is in active ground combat, personally present and under fire. An infantry MOS does not qualify, and Special Forces medical sergeants (18D) have not been eligible for the CMB since 3 June 2005.",
+      source: "AR 600-8-22 (11 May 2026), para 8-10", concept: "Combat Medical Badge criteria" },
   ];
 
   bank.board = bank.board || { questions: [] };

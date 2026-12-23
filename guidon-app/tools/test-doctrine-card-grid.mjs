@@ -294,6 +294,26 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 360, height: 780 
   await page.close();
 }
 
+/* A combo citation that carries the same paragraph and date on both of its
+   publications prints them once, not "1-15 · as of 2019-07" twice. */
+{
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  await page.goto(url, { waitUntil: "load" });
+  await page.waitForFunction(() => window.G && window.G.store && window.G.store.doctrine);
+  await dismissOnboarding(page);
+  await page.evaluate(() => { location.hash = "#/doctrine"; });
+  await page.waitForSelector(".doc-footer");
+  const seen = await page.evaluate(() => {
+    const src = window.G.store.doctrine().filter((d) => { const p = (d.source || []).map((s) => s.para + "|" + s.edition); return p.length > 1 && p[0] !== "|" && new Set(p).size < p.length; });
+    const foot = [...document.querySelectorAll(".doc-footer")].map((f) => f.textContent.split(" · "));
+    return { combos: src.length, shown: foot.length, repeated: foot.filter((p) => new Set(p).size < p.length).map((p) => p.join(" · ")) };
+  });
+  seen.combos > 0 && seen.shown > 0 && seen.repeated.length === 0
+    ? ok(`no card footer repeats a paragraph or date (${seen.shown} footers shown, ${seen.combos} entries in the bank share one across publications)`)
+    : bad("a card footer repeats itself: " + JSON.stringify(seen).slice(0, 300));
+  await page.close();
+}
+
 console.log(fails === 0 ? "\nDOCTRINE CARD GRID: all passed" : `\nDOCTRINE CARD GRID: ${fails} failed`);
 await browser.close();
 server.close();

@@ -588,8 +588,8 @@ async function openAdvanced() {
   await acceptTierChange();
   await page.waitForTimeout(200);
   const hintAtE7 = await hintText();
-  (hintAtE7 && /tagged only through E6\/SSG/.test(hintAtE7) && hintAtE7.includes("E7"))
-    ? ok("Focus tier E7: discloses that board/scenario/doctrine content tops out at E6")
+  (hintAtE7 && /Master Leader Course/.test(hintAtE7) && /written for E6 and below/.test(hintAtE7) && hintAtE7.includes("E7"))
+    ? ok("Focus tier E7: names the Master Leader Course content and says other topics stop at E6")
     : bad("Focus tier E7: hint text was " + JSON.stringify(hintAtE7));
 
   await tierSel.selectOption("E9");
@@ -672,6 +672,30 @@ Array.isArray(profileAfterConfirm && profileAfterConfirm.actionPlan) && profileA
 
 const relevantNoise = noise.filter((n) => !/favicon/.test(n));
 relevantNoise.length === 0 ? ok("no console errors/warnings") : bad(relevantNoise.length + " console msg(s); first: " + relevantNoise[0]);
+
+/* The Focus tier hint must match what the bank holds for senior NCOs (Codex review of PR #239). */
+{
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  await page.goto(url, { waitUntil: "load" });
+  await page.waitForFunction(() => window.G && window.G.store && window.G.store.boardQuestions().length > 0);
+  await dismissOnboarding(page);
+  await page.evaluate(() => { location.hash = "#/settings"; });
+  await page.waitForFunction(() => [...document.querySelectorAll("select")].some((s) => [...s.options].some((o) => o.value === "E9")));
+  const hints = {};
+  for (const t of ["E7", "E8", "E9"]) {
+    await page.evaluate((v) => { const s = [...document.querySelectorAll("select")].find((x) => [...x.options].some((o) => o.value === "E9") && /tier/i.test((x.closest(".panel") || x.parentElement).textContent)); s.value = v; s.dispatchEvent(new Event("change", { bubbles: true })); }, t);
+    await page.waitForFunction((v) => window.G.store.settings().tierFilter === v, t);
+    hints[t] = await page.evaluate(() => [...document.querySelectorAll("p.hint")].map((p) => p.textContent).filter((x) => /content every rank shares/.test(x)).join(" | "));
+  }
+  const own = await page.evaluate(() => { const n = {}; ["E7", "E8", "E9"].forEach((t) => { n[t] = window.GUIDON_SEED.board.questions.filter((q) => Array.isArray(q.tier) && q.tier.includes(t)).length; }); return n; });
+  own.E7 > 20 && own.E8 > 20 && /Master Leader Course/.test(hints.E7) && /Master Leader Course/.test(hints.E8)
+    ? ok(`Focus tier E7/E8: the hint names the Master Leader Course content the bank really has (${own.E7} and ${own.E8} cards)`)
+    : bad("Focus tier E7/E8 hint: " + JSON.stringify({ hints, own }));
+  own.E9 > 0 && own.E9 < 20 && /Only a few board questions/.test(hints.E9)
+    ? ok(`Focus tier E9: the hint says only a few cards are written for it (${own.E9})`)
+    : bad("Focus tier E9 hint: " + JSON.stringify({ hints, own }));
+  await page.close();
+}
 
 await browser.close();
 await server.close();
