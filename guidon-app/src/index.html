@@ -25241,12 +25241,13 @@ window.G = window.G || {};
       scored[route].score += amount;
       if (reason && scored[route].reasons.indexOf(reason) === -1) scored[route].reasons.push(reason);
     }
-    resolveSpotlightConcerns(profile).forEach((id) => {
+    const concerns = resolveSpotlightConcerns(profile);
+    concerns.forEach((id) => {
       const label = (CONCERNS.find((c) => c.id === id) || {}).label || id;
       (PRIORITY_ROUTES[id] || []).forEach((route) => { bump(route, 40, "Flagged at onboarding: " + label.replace(/^\S+\s/, "")); });
     });
     let plan = [];
-    try { plan = generateActionPlan(profile) || []; } catch (e) {}
+    try { plan = generateActionPlan(Object.assign({}, profile, { readinessConcerns: concerns })) || []; } catch (e) {}
     plan.forEach((item) => {
       if (!item || !item.route) return;
       bump(item.route, item.priority === "high" ? 30 : 15, item.action);
@@ -26114,7 +26115,10 @@ window.G = window.G || {};
       if ((data.readinessConcerns || []).length) {
         const checkRow = el("div.ob-check-row");
         spotlightCheckbox = el("input", { type: "checkbox", id: "ob-nav-spotlight" });
-        spotlightCheckbox.checked = true;
+        // Ticked for a first setup. Going back through setup shows the
+        // choice already made, so saving never undoes an earlier "off".
+        const redo = !!(existingProfile && existingProfile.mode === "personal" && existingProfile.onboardingComplete);
+        spotlightCheckbox.checked = redo ? !!(G.store && G.store.settings && G.store.settings().navSpotlight) : true;
         checkRow.appendChild(spotlightCheckbox);
         checkRow.appendChild(el("label.ob-check-label", { for: "ob-nav-spotlight", text: "Spotlight these priorities in your nav" }));
         host.appendChild(checkRow);
@@ -42137,20 +42141,28 @@ window.G = window.G || {};
   // synchronous, call-it-whenever DOM rebuild.
   let spotlightRanked = [];
   let spotlightRefreshInFlight = false;
+  let spotlightRefreshAgain = false; // something changed while a refresh was reading the profile
   async function refreshSpotlight() {
-    if (spotlightRefreshInFlight) return;
+    if (spotlightRefreshInFlight) { spotlightRefreshAgain = true; return; }
     spotlightRefreshInFlight = true;
-    try {
-      const settings = G.store && G.store.settings ? G.store.settings() : null;
-      if (!settings || !settings.navSpotlight) { spotlightRanked = []; return; }
-      const profile = G.profile && G.profile.current ? await G.profile.current() : null;
-      spotlightRanked = G.priorities && G.priorities.rank ? G.priorities.rank(profile || {}) : [];
-    } catch (e) {
-      spotlightRanked = [];
-    } finally {
-      spotlightRefreshInFlight = false;
-    }
-    renderNav();
+    let ranked;
+    do {
+      spotlightRefreshAgain = false;
+      ranked = [];
+      try {
+        const settings = G.store && G.store.settings ? G.store.settings() : null;
+        if (settings && settings.navSpotlight) {
+          const profile = G.profile && G.profile.current ? await G.profile.current() : null;
+          ranked = G.priorities && G.priorities.rank ? G.priorities.rank(profile || {}) : [];
+        }
+      } catch (e) { ranked = []; }
+    } while (spotlightRefreshAgain);
+    spotlightRefreshInFlight = false;
+    // Off before and off now: nothing on screen to change (every unrelated
+    // setting lands here too).
+    if (!spotlightRanked.length && !ranked.length) return;
+    spotlightRanked = ranked;
+    if (navEl) { renderNav(); refreshNavDrawerIfOpen(); }
   }
   function renderSpotlightInto(container) {
     if (!spotlightRanked.length) return;
@@ -42162,9 +42174,16 @@ window.G = window.G || {};
     labelRow.appendChild(el("button.nav-spotlight-off", {
       type: "button",
       onclick: async () => {
+        // This button is about to be redrawn away, in the sidebar or in the
+        // open Sections drawer - hand focus to the list it sat in, so it
+        // never drops out of the drawer's focus trap.
+        const list = navDrawerBody && navDrawerBody.contains(container) ? navDrawerBody : navEl;
         if (G.store && G.store.setSetting) await G.store.setSetting("navSpotlight", false);
         spotlightRanked = [];
         renderNav();
+        refreshNavDrawerIfOpen();
+        const first = list.querySelector("a[data-hash]");
+        if (first) first.focus();
       },
     }, ["Turn off"]));
     section.appendChild(labelRow);
@@ -42584,7 +42603,10 @@ window.G = window.G || {};
       const closedOverrideKey = "closed:" + g.id;
       const explicitlyOpen = navOpenGroups.has(g.id);
       const closedOverride = navOpenGroups.has(closedOverrideKey);
-      const isOpen = explicitlyOpen || (spotlightOpen && !closedOverride);
+      // While Spotlight points at the group the "closed" marker wins over both:
+      // opening one of the group's own routes adds a plain "<id>" (route()),
+      // and that must not undo a deliberate close.
+      const isOpen = spotlightOpen ? !closedOverride : explicitlyOpen;
       // Children always render (into a .nav-group-body wrapper) rather than
       // only when open -- open/close is then a pure CSS class toggle on
       // existing elements, not a DOM add/remove, so it can actually animate
@@ -42618,7 +42640,8 @@ window.G = window.G || {};
       const header = el("button.nav-group-header" + (isOpen ? ".open" : "") + (spotlightOpen && !explicitlyOpen ? ".nav-group-spotlit" : ""), {
         "aria-expanded": isOpen ? "true" : "false",
         onclick: () => {
-          const nowOpen = !isOpen;
+          // Read live: this handler outlives many clicks without a redraw.
+          const nowOpen = !header.classList.contains("open");
           if (nowOpen) {
             // Opening: clear any earlier "closed despite Spotlight" override.
             // If Spotlight's own logic already accounts for this group being
