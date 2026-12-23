@@ -31723,7 +31723,11 @@ window.G = window.G || {};
     // own null-is-valid state needs (comment above) - Detach really
     // deletes this row (G.db.del), it never nulls it.
     "guidon:leader:roster:moi:v1": function (v) {
+      // "Exactly" is checked: a row carrying anything more (topics, citations,
+      // coverage) is refused, not stored with the extra data still in it.
+      var FIVE = ["name", "importedAt", "dueDate", "topicCount", "savedAt"];
       return v && typeof v === "object" && !Array.isArray(v) &&
+        Object.keys(v).every(function (k) { return FIVE.indexOf(k) !== -1; }) &&
         typeof v.name === "string" &&
         (v.importedAt == null || typeof v.importedAt === "number") &&
         typeof v.dueDate === "string" &&
@@ -33069,6 +33073,31 @@ window.G = window.G || {};
       }
     } catch (e) {}
   }
+  // Moves or drops managed rows by their source, in one write. fn(source) gets
+  // each stamped row's source and returns the source it should have now, or null
+  // to drop the row (its scheduled notification is cancelled too). For a caller
+  // whose sources carry a position - the squad roster's "leader-moi:<n>" - when
+  // that list changes shape. A moved row keeps its id, so its notification does
+  // not have to be scheduled again.
+  async function remapManaged(fn) {
+    var dropped = [];
+    try {
+      await _serialize(async function () {
+        var list = await load(), changed = false;
+        var next = list.filter(function (r) {
+          if (!r || typeof r !== "object" || !r.source) return true;
+          var to = fn(r.source);
+          if (to === null) { dropped.push(r.id); changed = true; return false; }
+          if (typeof to === "string" && to !== r.source) { r.source = to; changed = true; }
+          return true;
+        });
+        if (changed) await save(next);
+      });
+    } catch (e) { return; }
+    for (var i = 0; i < dropped.length; i++) {
+      try { if (G.notify && G.notify.cancelForReminder) await G.notify.cancelForReminder(dropped[i]); } catch (e) {}
+    }
+  }
   async function remove(id) {
     return _serialize(async function () {
       var list = dropExpired(await load());
@@ -33561,7 +33590,7 @@ window.G = window.G || {};
     KINDS: KINDS,
     MAX: MAX_REMINDERS,
     load: load, add: add, remove: remove, bucket: bucket,
-    addManaged: addManaged, clearManagedFor: clearManagedFor, stampLeaderLegacy: stampLeaderLegacy,
+    addManaged: addManaged, clearManagedFor: clearManagedFor, remapManaged: remapManaged, stampLeaderLegacy: stampLeaderLegacy,
     renderStrip: renderStrip, renderEditor: renderEditor,
     buildIcs: buildIcs,
     _icsFold: icsFold, _icsEscape: icsEscape, // exported for tests
