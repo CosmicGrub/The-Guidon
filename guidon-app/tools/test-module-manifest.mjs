@@ -26,7 +26,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadModules, checkManifest, readManifest, moduleFilesOnDisk, APP_MODULE_DIR, KINDS } from "./module-manifest.mjs";
 import { contentPackFiles, assembleBank } from "./assemble-bank.mjs";
-import { assembleAppModules } from "./build.mjs";
+import { assembleAppModules, splitLibraryText } from "./build.mjs";
 
 let fails = 0;
 const ok = (m) => console.log("  PASS  " + m);
@@ -157,12 +157,18 @@ try {
   if (real && existsSync("web/index.html") && existsSync("dist/guidon-standalone.html")) {
     const expected = await assembleAppModules(APP_MODULE_DIR);
     const runtimeCount = real.modules.filter((m) => m.emit !== "build").length;
+    const moved = splitLibraryText(expected).files;
+    const lost = moved.filter((f) => !existsSync(join("web", f.file)) || readFileSync(join("web", f.file), "utf8") !== f.body);
+    check(moved.length > 0 && lost.length === 0, `web/library/ holds the text of all ${moved.length} publications, byte for byte`, `web/library/ is missing or differs for: ${lost.map((f) => f.file).join(", ")}`);
     for (const out of ["web/index.html", "dist/guidon-standalone.html"]) {
       const html = readFileSync(out, "utf8");
-      const at = html.indexOf(expected);
-      check(at > 0 && html.indexOf(expected, at + 1) === -1, `${out} carries the pillar map and all ${runtimeCount} "emit":"runtime" modules, byte for byte, once, in manifest order`, `${out} does not contain the manifest-ordered module block exactly once (rebuild? index ${at})`);
+      // web/ carries library.js with its page text moved to web/library/ (splitLibraryText) and nothing else changed.
+      const asBuilt = (s) => (out.startsWith("web/") && s.includes("==== js/library.js ====") ? splitLibraryText(s).text : s);
+      const block = asBuilt(expected);
+      const at = html.indexOf(block);
+      check(at > 0 && html.indexOf(block, at + 1) === -1, `${out} carries the pillar map and all ${runtimeCount} "emit":"runtime" modules, byte for byte, once, in manifest order`, `${out} does not contain the manifest-ordered module block exactly once (rebuild? index ${at})`);
       for (const m of real.modules) {
-        const scriptTag = `<script>\n${readFileSync(join(APP_MODULE_DIR, m.file), "utf8")}\n</script>\n`;
+        const scriptTag = asBuilt(`<script>\n${readFileSync(join(APP_MODULE_DIR, m.file), "utf8")}\n</script>\n`);
         const present = html.includes(scriptTag);
         if (m.emit === "build") check(!present, `${out} never carries ${m.file} as its own <script> ("emit":"build")`, `${out} DOES carry ${m.file} as a <script> - an "emit":"build" module must never be spliced into a real page`);
         else check(present, `${out} carries ${m.file} as its own <script> ("emit":"runtime")`, `${out} is missing ${m.file}'s <script> - an "emit":"runtime" module must still be spliced in`);

@@ -42,6 +42,11 @@ function isOwnDocument(url) {
   return OWN_DOCUMENT_PATHS.includes(url.pathname);
 }
 
+/* A file whose name carries its own content hash (library/<id>.<hash>.json, the
+ * Reference Library's text) can never change under that name, so an update takes
+ * it from the copy already on the device instead of downloading it again. */
+const HASHED = /\.[0-9a-f]{12}\.json$/;
+
 // The one entry the fetch handler's navigation path depends on cache-first
 // (see "req.mode === navigate" below) - if this specifically didn't cache,
 // the install must not be accepted as successful.
@@ -61,6 +66,8 @@ self.addEventListener("install", (event) => {
       await Promise.all(
         PRECACHE.map(async (url) => {
           try {
+            const kept = HASHED.test(url) && (await caches.match(url));
+            if (kept) { await cache.put(url, kept); return; }
             const res = await fetch(new Request(url, { cache: "reload" }));
             if (res.ok) { await cache.put(url, res); }
             else if (CRITICAL.includes(url)) { criticalOk = false; }
