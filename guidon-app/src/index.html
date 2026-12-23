@@ -8172,12 +8172,34 @@ window.G = window.G || {};
   // plain keyed store rather than growing subscribe/observe machinery
   // nothing here needs yet.
   var _navSeeds = Object.create(null);
+  var _navThen = null, _navRendering = false; // G.nav.openThen's one waiting hand-off
   G.nav = {
     seed: function (target, value) { _navSeeds[target] = value; },
     consume: function (target) {
       var v = (target in _navSeeds) ? _navSeeds[target] : null;
       delete _navSeeds[target];
       return v;
+    },
+    // Go to a screen and run fn once it is really on the page. For what a
+    // seed cannot carry (open this tab, focus that box). It replaces "set the
+    // hash, then wait 100-150 ms": the swap waits for the cross-fade's
+    // snapshot, so on a slow phone the timer fired on the OLD screen and the
+    // new one came up on its default tab. Already there: runs at once. If
+    // another screen is opened first, fn is dropped (see route()).
+    openThen: function (hash, fn) {
+      if (location.hash === hash && !_navRendering) { fn(); return; }
+      _navThen = { hash: hash, fn: fn };
+      location.hash = hash;
+    },
+    // route() only: which screen it is starting, and that it has finished.
+    _routeStart: function (hash) {
+      _navRendering = true;
+      if (_navThen && _navThen.hash !== hash) _navThen = null;
+    },
+    _routeDone: function () {
+      var then = _navThen;
+      _navRendering = false; _navThen = null;
+      if (then) { try { then.fn(); } catch (e) { console.error(e); } }
     },
   };
 
@@ -19376,7 +19398,7 @@ window.G = window.G || {};
             icon: "★", label: "Board Prep",
             action: "Run Board Drill",
             detail: boardPrepDetail,
-            onclick: () => { location.hash = "#/board"; setTimeout(() => G.board && G.board._openReadiness && G.board._openReadiness(), 100); }
+            onclick: () => { G.nav.openThen("#/board", () => G.board._openReadiness()); }
           });
         }
 
@@ -19466,7 +19488,7 @@ window.G = window.G || {};
             // tools/test-consistency-extended.mjs.
             tierPanel.appendChild(el("p.hint", { text: "Current means rated Know It or Down Cold and not due for review yet. " + masteredCount + " mastered, " + totalGraded + " / " + totalCards + " cards graded overall." }));
             const goBtn2 = el("button.btn.ghost.sm", { text: "Open Board → Readiness", type: "button", style: "margin-top:10px" });
-            goBtn2.addEventListener("click", () => { location.hash = "#/board"; setTimeout(() => G.board && G.board._openReadiness && G.board._openReadiness(), 100); });
+            goBtn2.addEventListener("click", () => { G.nav.openThen("#/board", () => G.board._openReadiness()); });
             tierPanel.appendChild(goBtn2);
             mount.appendChild(tierPanel);
           }
@@ -19492,7 +19514,7 @@ window.G = window.G || {};
             bqPanel.appendChild(el("h3", { text: overallPct + "% drilled" }));
             bqPanel.appendChild(el("p.hint", { text: totalMasteredQ + " mastered · " + (totalDue > 0 ? totalDue + " due for review across " + util.plural(Object.keys(catStats).length, "category", "categories") + "." : totalReviewed + " / " + totalQ + " drilled, none due right now.") }));
             const goBtn = el("button.btn.ghost.sm", { text: "Open Board → Readiness", type: "button", style: "margin-top:10px" });
-            goBtn.addEventListener("click", () => { location.hash = "#/board"; setTimeout(() => G.board && G.board._openReadiness && G.board._openReadiness(), 100); });
+            goBtn.addEventListener("click", () => { G.nav.openThen("#/board", () => G.board._openReadiness()); });
             bqPanel.appendChild(goBtn);
             mount.appendChild(bqPanel);
           }
@@ -19561,8 +19583,7 @@ window.G = window.G || {};
         el("h3", { text: "Board Readiness Score" }),
         el("p.hint", { text: "Your per-category flashcard recall rates and how many of your cards are current live in the Board module under the Readiness tab." }),
         el("button.btn.sm", { gi: "layers", giSize: 13, text: "Open Board → Readiness", onclick: () => {
-          location.hash = "#/board";
-          setTimeout(() => { G.board && G.board._openReadiness && G.board._openReadiness(); }, 100);
+          G.nav.openThen("#/board", () => G.board._openReadiness());
         } }),
       el("button.btn.sm", { style: "margin-top:6px", text: "Go to Train →", onclick: () => { location.hash = "#/train"; } }),
       el("button.btn.sm", { style: "margin-top:6px", text: "Go to Learn →", onclick: () => { location.hash = "#/learn"; } }),
@@ -24643,14 +24664,11 @@ window.G = window.G || {};
   // Two entries (Rapid Fire, Mock Board) aren't routes of their own — they're
   // modes/tabs inside #/board — so they carry an `open` override instead of
   // a bare `route`; renderGuidedTour()'s "Open →" button calls it directly
-  // instead of just setting location.hash. Both reuse the exact same
-  // hash-then-setTimeout hand-off G.board._openReadiness's own callers
-  // already use elsewhere in this file (grep it) — the setTimeout gives
-  // #/board's own render() a moment to run and populate the hook before it's
-  // called, since the hook doesn't exist until that render has happened once.
+  // instead of just setting location.hash. Both go through
+  // G.nav.openThen(), which waits for #/board's own render() to populate
+  // the hook - it doesn't exist until that render has happened once.
   function openBoardTab(open) {
-    location.hash = "#/board";
-    setTimeout(() => { if (G.board && G.board[open]) G.board[open](); }, 100);
+    G.nav.openThen("#/board", () => { if (G.board[open]) G.board[open](); });
   }
   const TOUR_HIGHLIGHTS = [
     { title: "Home", route: "#/home",
@@ -37162,8 +37180,7 @@ window.G = window.G || {};
 
     hero.appendChild(el("div.btn-row", { style: "margin-top:12px", role:"group", "aria-label":"Quick navigation" }, [
       el("button.btn", { onclick: () => {
-        location.hash = "#/board";
-        setTimeout(() => { G.board && G.board._openReadiness && G.board._openReadiness(); }, 150);
+        G.nav.openThen("#/board", () => G.board._openReadiness());
       } }, [G.util.icon("layers", 16), document.createTextNode(" Board Drill")]),
       el("button.btn", { onclick: () => location.hash = "#/write" },
         [G.util.icon("pencil", 16), document.createTextNode(" Write")]),
@@ -42183,6 +42200,11 @@ window.G = window.G || {};
     util.on("profile:change", () => { refreshSpotlight(); });
   }
 
+  function focusSearchBox() {
+    const inp = document.querySelector(".search-box input");
+    if (inp) inp.focus();
+  }
+
   function buildShell() {
     const app = document.getElementById("app");
     util.clear(app);
@@ -42207,8 +42229,7 @@ window.G = window.G || {};
     });
     searchBtn.appendChild(G.util.icon("search", 19, "⌕"));
     searchBtn.addEventListener("click", () => {
-      location.hash = "#/search";
-      setTimeout(() => { const inp = document.querySelector(".search-box input"); if (inp) inp.focus(); }, 150);
+      G.nav.openThen("#/search", focusSearchBox);
     });
     topbar.appendChild(searchBtn);
     // Name badge — separate from the profile icon button so a long display
@@ -43335,8 +43356,6 @@ window.G = window.G || {};
     } else {
       setActive(r.hash);
     }
-    const main = document.querySelector(".main");
-    if (main) main.scrollTop = 0;
     // Board Drill specifically collapses the persistent side-rail to
     // icon-only (see the html.board-drill-active CSS block near .qz-card)
     // - a Soldier studying flashcards should get chrome out of the way
@@ -43387,7 +43406,14 @@ window.G = window.G || {};
     // renders: the second clears the first's early output, then BOTH keep
     // appending, and Home boots with every panel duplicated. Found when the
     // accessibility sweep flagged two of every Home control at boot.
+    const seq = ++_routeSeq;
+    G.nav._routeStart(r.hash);
     function swapRoute() {
+      // Back to the top HERE, not before the cross-fade is asked for: the
+      // browser takes its picture of the old page just before this runs, and
+      // that picture must show the page where the reader left it.
+      const main = document.querySelector(".main");
+      if (main) main.scrollTop = 0;
       util.clear(routeEl);
       const frame = el("div");
       routeEl.appendChild(frame);
@@ -43485,8 +43511,12 @@ window.G = window.G || {};
           if (heading) { heading.setAttribute("tabindex", "-1"); try { heading.focus({ preventScroll: true }); } catch (e) {} }
         }
         _firstRouteDone = true;
+        // After the heading focus, so a hand-off that moves focus wins. A
+        // render that was overtaken by a newer one leaves it to the newer.
+        if (seq === _routeSeq) G.nav._routeDone();
       });
   }
+  let _routeSeq = 0;
 
   // True once the initial route render has completed. See the focus block above.
   let _firstRouteDone = false;
@@ -43660,8 +43690,7 @@ window.G = window.G || {};
       // Global: / to open search
       document.addEventListener("keydown", (e) => {
         if (e.key === "/" && !["INPUT","TEXTAREA","SELECT","BUTTON"].includes(document.activeElement.tagName)) {
-          e.preventDefault(); location.hash = "#/search";
-          setTimeout(() => { const inp = document.querySelector(".search-box input"); if (inp) inp.focus(); }, 150);
+          e.preventDefault(); G.nav.openThen("#/search", focusSearchBox);
         }
       });
       // apply accessibility prefs (handled by G.theme.syncFromSettings above; guard kept for safety)
