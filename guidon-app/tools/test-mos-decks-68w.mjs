@@ -183,7 +183,7 @@ await both.context.close();
   check(!/FM 6-0/.test(mlc) && !/Assignment Interactive|\(AIM\)/.test(mlc), "MLC content cites FM 5-0 for MDMP and names the enlisted marketplace, not the officer one");
   const text = JSON.stringify(bank.scenarios.scenarios.filter((s) => /^sc-68w-/.test(s.id)));
   check(!/tourniqueted-and-talking casualty is Immediate/.test(text) && /no signs of shock, so that casualty is Delayed/.test(text), "a controlled tourniquet with no shock is not called Immediate");
-  check(/standing orders authorize you to perform/.test(text), "the scope-of-practice scenario says the medic is authorized for the intervention");
+  check(/within your 68W training and authorized scope of practice/.test(text), "the scope-of-practice scenario says the medic is authorized for the intervention");
 }
 
 expectNoConsoleNoise(noise);
