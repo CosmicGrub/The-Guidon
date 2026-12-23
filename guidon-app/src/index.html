@@ -7176,6 +7176,40 @@ window.G = window.G || {};
     }
   };
 
+  // An app opened from the Home Screen icon on iPhone or iPad. The flag is
+  // Apple's own; the touch check keeps a Mac web app, whose downloads work, out.
+  util.isIosHomeScreen = function () {
+    return window.navigator.standalone === true && navigator.maxTouchPoints > 0;
+  };
+
+  // Saving a file from an iOS Home Screen app. A blob <a download> there does
+  // not save: iOS covers the app with a file preview that has no way back, and
+  // the Soldier has to force-quit GUIDON (WebKit bugs 290847 and 275288). The
+  // share sheet does work, and offers Save to Files, AirDrop, Mail and the rest.
+  // Resolves true once a destination took the file and false when nothing was
+  // saved - closing the sheet included, because unlike Android there is no copy
+  // left behind, and a backup nobody kept must not be reported as made.
+  // iOS opens the sheet only shortly after a tap. When preparing the file took
+  // longer than that, a dialog asks for the one more tap it needs.
+  util._iosHomeSave = async function (name, blob) {
+    let file = new File([blob], name, { type: blob.type });
+    const can = (f) => { try { return !!(navigator.share && navigator.canShare && navigator.canShare({ files: [f] })); } catch (e) { return false; } };
+    if (!can(file)) file = new File([blob], name, { type: "text/plain" });
+    if (!can(file)) return false;
+    try {
+      await navigator.share({ files: [file] });
+      return true;
+    } catch (e) {
+      if (!e || e.name !== "NotAllowedError" || !G.modal) return false;
+    }
+    let shared = Promise.resolve(false);
+    const go = await G.modal.confirm(name + " is ready. Choose where to save it.", {
+      title: "Save file", okText: "Save file",
+      onAccept: () => { shared = navigator.share({ files: [file] }).then(() => true, () => false); },
+    });
+    return go ? shared : false;
+  };
+
   // Both resolve once Filesystem.writeFile (+ Share.share, on the native
   // branch) actually finish, not the instant the call is made — see task
   // #202: every native caller previously announced "downloaded" the instant
@@ -7190,6 +7224,7 @@ window.G = window.G || {};
   util.download = function (name, text, mime) {
     if (G.native && G.native.isNative && G.native.isNative()) { return util._nativeSave(name, text, false); }
     const blob = new Blob([text], { type: mime || "application/json" });
+    if (util.isIosHomeScreen()) return util._iosHomeSave(name, blob);
     const url = URL.createObjectURL(blob);
     const a = util.el("a", { href: url, download: name });
     document.body.appendChild(a); a.click(); a.remove();
@@ -7209,6 +7244,7 @@ window.G = window.G || {};
       return util._nativeSave(name, btoa(bin), true);
     }
     const blob = new Blob([arr], { type: mime || "application/pdf" });
+    if (util.isIosHomeScreen()) return util._iosHomeSave(name, blob);
     const url = URL.createObjectURL(blob);
     const a = util.el("a", { href: url, download: name });
     document.body.appendChild(a); a.click(); a.remove();
@@ -29497,7 +29533,9 @@ window.G = window.G || {};
       let resolveVal = opts.prompt ? null : false;
       const trap = util.modalTrap(back, box, () => resolve(resolveVal));
       function closeWith(val) { resolveVal = val; trap.close(); }
-      function accept() { closeWith(opts.prompt ? (input ? input.value : "") : true); }
+      // opts.onAccept runs inside the tap itself, for a browser call that is only
+      // allowed there (iOS's share sheet, util._iosHomeSave).
+      function accept() { if (opts.onAccept) opts.onAccept(); closeWith(opts.prompt ? (input ? input.value : "") : true); }
       // opts.focusCancel: for a confirm that overwrites something (restoring a
       // backup is one), the dialog opens on Cancel, so an Enter pressed out of
       // habit backs out instead of going through. Enter on the focused Cancel

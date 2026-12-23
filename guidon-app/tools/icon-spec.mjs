@@ -28,3 +28,25 @@ export const ICON_TARGETS = [
   { file: "apple-touch-icon.png", size: 180, kind: "apple" },
   { file: "icon-48.png", size: 48, kind: "any" },
 ];
+
+/**
+ * iPhone launch images: what iOS shows between tapping the Home Screen icon and
+ * the app's first paint. Without a match for the exact screen, that gap is a
+ * blank screen. iOS wants one PNG per screen size, at full pixel size, chosen by
+ * media query; [width, height, pixel ratio] in CSS points, portrait. Rendered by
+ * make-icons.mjs, linked by build.mjs. Not precached: iOS fetches and keeps its
+ * own copy when the app is added to the Home Screen.
+ */
+export const LAUNCH_TARGETS = [
+  [440, 956, 3], // iPhone 17 Pro Max, 16 Pro Max
+  [420, 912, 3], // iPhone Air
+  [402, 874, 3], // iPhone 17, 17 Pro, 16 Pro
+  [430, 932, 3], // iPhone 16 Plus, 15 Plus, 15 Pro Max, 14 Pro Max
+  [393, 852, 3], // iPhone 16, 15, 15 Pro, 14 Pro
+  [428, 926, 3], // iPhone 14 Plus, 13 Pro Max, 12 Pro Max
+  [390, 844, 3], // iPhone 16e, 14, 13, 12
+  [375, 812, 3], // iPhone 13 mini, 12 mini, 11 Pro, XS, X
+  [414, 896, 3], // iPhone 11 Pro Max, XS Max
+  [414, 896, 2], // iPhone 11, XR
+  [375, 667, 2], // iPhone SE (2nd and 3rd generation), 8
+].map(([w, h, ratio]) => ({ w, h, ratio, file: `launch-${w * ratio}x${h * ratio}.png` }));

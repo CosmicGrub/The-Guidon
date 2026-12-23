@@ -299,6 +299,28 @@ window.G = window.G || {};
 
   function byId(id) { return DOCS.find((d) => d.id === id) || null; }
 
+  /* The page text of one publication. The standalone file carries it inline.
+     Every other build (web, Home Screen, desktop, Android) carries only the
+     list above in the page that loads at launch: tools/build.mjs moves each
+     document's pages to its own library/<id>.<hash>.json, read the first
+     time that document is opened. 7 MB of text that most launches never look
+     at was being parsed and held in memory on every one of them, which is
+     dearest on an iPhone, where iOS drops a backgrounded Home Screen app and
+     cold-starts it again. The files are precached (src/sw.js) or on disk
+     with the app, so reading still works with no signal. Only the open
+     document's text is kept. */
+  let residentDoc = null;
+  async function loadPages(d) {
+    const res = await fetch(d.pagesAsset);
+    if (!res.ok) throw new Error("library text: " + res.status);
+    const pages = await res.json();
+    if (!Array.isArray(pages) || pages.length !== d.pagesLength) throw new Error("library text: incomplete");
+    if (activeDoc !== d.id) return; // backed out while it loaded
+    if (residentDoc && residentDoc !== d) residentDoc.pages = null;
+    d.pages = pages;
+    residentDoc = d;
+  }
+
   let activeDoc = null;   // currently open document id, or null (list view)
   let activeMode = "native"; // "native" | "original" — per-document, resets to native on open
   let activePage = 0;     // 0-based page index last scrolled to, for resuming on tab switch
@@ -377,9 +399,9 @@ window.G = window.G || {};
     const end = Math.min(pageText.length, matchStart + matchLen + CTX);
     const span = el("span");
     if (start > 0) span.appendChild(document.createTextNode("…"));
-    span.appendChild(document.createTextNode(pageText.slice(start, matchStart).replace(/\s+/g, " ")));
+    span.appendChild(document.createTextNode(pageText.slice(start, matchStart).replace(/\\s+/g, " ")));
     span.appendChild(el("mark.dict-hi", { text: pageText.slice(matchStart, matchStart + matchLen) }));
-    span.appendChild(document.createTextNode(pageText.slice(matchStart + matchLen, end).replace(/\s+/g, " ")));
+    span.appendChild(document.createTextNode(pageText.slice(matchStart + matchLen, end).replace(/\\s+/g, " ")));
     if (end < pageText.length) span.appendChild(document.createTextNode("…"));
     return span;
   }
@@ -397,7 +419,7 @@ window.G = window.G || {};
   // document despite the continuous view never rendering all pages at
   // full layout cost simultaneously.
   function searchDoc(d, query) {
-    if (!query || query.length < 2) return [];
+    if (!query || query.length < 2 || !d.pages) return []; // no pages: another document was opened while this search was waiting
     const ql = query.toLowerCase();
     const tocSet = new Set(d.tocPageIndices);
     const hits = [];
@@ -422,6 +444,21 @@ window.G = window.G || {};
 
   function renderNative(stage, d) {
     util.clear(stage);
+    if (!d.pages) {
+      stage.appendChild(el("p.hint", { role: "status", text: "Opening " + d.citation + "…" }));
+      loadPages(d).then(() => {
+        if (stage.isConnected && d.pages) renderNative(stage, d);
+      }, (e) => {
+        console.warn("library:", e && e.message);
+        if (!stage.isConnected) return;
+        util.clear(stage);
+        stage.appendChild(el("p", { role: "alert", text: "This publication isn't saved on this device yet. Connect to the internet once, then try again." }));
+        const again = el("button.btn.sm", { type: "button", text: "Try again" });
+        again.addEventListener("click", () => renderNative(stage, d));
+        stage.appendChild(again);
+      });
+      return;
+    }
 
     // ── Search bar — GUIDON's own search, TOC-excluded (see searchDoc) ──
     const searchBox = el("div.search-box");
@@ -560,13 +597,29 @@ window.G = window.G || {};
         fail: "Couldn't open the PDF. Try again, or use the Read in GUIDON tab instead.",
       });
       stage.appendChild(btn);
+    } else if (util.isIosHomeScreen()) {
+      // A Home Screen app on iPhone or iPad: a PDF frame shows page 1 only
+      // (WebKit bug 253671), and a link to the PDF opens it over the app with
+      // no way back except force-quitting (bug 290847). The share sheet hands
+      // the whole file to Files, Books or any PDF app instead.
+      const btn = el("button.btn.sm", { type: "button", text: "Open the original PDF", style: "display:inline-block" });
+      util.busyButton(btn, () => saveOriginal(d), {
+        busy: "Opening…", doneMs: 4000,
+        done: () => "Sent to the app you chose.",
+        fail: "The PDF was not opened. Try again, or use the Read in GUIDON tab instead.",
+      });
+      stage.appendChild(btn);
+    } else if (G.pwa && G.pwa.isIOS()) {
+      // A Safari tab: the frame still shows page 1 only, but a new tab opens
+      // Safari's own full PDF reader.
+      stage.appendChild(el("a.btn.sm", { href: d.pdfAsset, target: "_blank", rel: "noopener", text: "Open the original PDF", style: "display:inline-flex;align-items:center;text-decoration:none" }));
     } else {
-      // Real browsers render a PDF <iframe> natively; target="_blank" and
+      // Desktop and Android browsers render a PDF <iframe> natively; target="_blank" and
       // <a download> both already work correctly here (task #200's gap is
       // Android-WebView-specific), so the plain link from before is enough.
       const frame = el("iframe", {
         src: d.pdfAsset, title: d.citation + " — original PDF",
-        style: "width:100%;height:75vh;border:1px solid var(--line);border-radius:8px;background:var(--panel)",
+        style: "width:100%;height:75vh;height:75dvh;border:1px solid var(--line);border-radius:8px;background:var(--panel)",
       });
       stage.appendChild(frame);
       const dl = el("a.btn.sm.ghost", { href: d.pdfAsset, target: "_blank", rel: "noopener", text: "Open in a new tab", style: "margin-top:8px;display:inline-block" });
@@ -595,7 +648,11 @@ window.G = window.G || {};
         try {
           const probe = await fetch(DOCS[0].pdfAsset, { method: "HEAD" });
           G.library._pdfAvailable = probe.ok;
-        } catch (e) { G.library._pdfAvailable = false; }
+        } catch (e) {
+          // No signal says nothing about whether the PDFs shipped. Leave it
+          // unknown: the tab stays, an original already saved on this device
+          // still opens, and the next visit asks again.
+        }
       }
     }
     // One-shot cross-link (same pattern as G.career._searchSeed and

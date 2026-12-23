@@ -45,12 +45,12 @@
  * asserted replacement — if the anchor text is not found exactly once, the
  * build fails loudly rather than silently producing a broken artifact.
  */
-import { readFile, writeFile, mkdir, copyFile, readdir, stat } from "node:fs/promises";
+import { readFile, writeFile, mkdir, copyFile, readdir, stat, rm } from "node:fs/promises";
 import { execSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { ICON_TARGETS } from "./icon-spec.mjs";
+import { ICON_TARGETS, LAUNCH_TARGETS } from "./icon-spec.mjs";
 import { mergeContentPacks } from "./content-pack-engine.mjs";
 import { readWhatsNewFile, whatsNewLiteral, WHATS_NEW_FILE, WHATS_NEW_ANCHOR } from "./whats-new-rules.mjs";
 
@@ -703,7 +703,46 @@ html[data-display-mode="native"] body,
 html[data-display-mode="native"] .main {
   overscroll-behavior-y: contain;
 }
+/* Quick repeated taps (grading cards, a timer, a counter) must count as taps,
+   not as Safari's double-tap zoom. Pinch zoom still works. */
+html[data-display-mode="standalone"] :is(button, a, summary, label, [role="button"]) {
+  touch-action: manipulation;
+}
+/* Holding a finger on a menu item is not a request for Safari's link preview. */
+html[data-ios-home] .nav a { -webkit-touch-callout: none; }
+/* iOS draws a Home Screen app's clock and battery in white, straight over the
+   page (status-bar-style black-translucent, read once at launch). White on a
+   light theme's top bar cannot be read, so light themes get a dark strip there. */
+html[data-ios-home].light body::after {
+  content: ""; position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top);
+  background: #0a0e12; z-index: 10000; pointer-events: none;
+}
 `;
+
+/**
+ * Takes the Library's page text out of whatever carries library.js (the module
+ * itself, or a page holding it): returns the same text with a slim document
+ * list, plus the files the pages moved to. Pure, so the module suites
+ * (test-module-manifest, test-module-contract) can hold web/ to exactly this.
+ */
+export function splitLibraryText(source) {
+  const open = "const DOCS = JSON.parse(", close = ");\n";
+  const at = source.indexOf(open);
+  if (at < 0 || source.indexOf(open, at + 1) >= 0) throw new Error("build: library.js DOCS anchor not found exactly once");
+  const from = at + open.length, to = source.indexOf(close, from);
+  const docs = JSON.parse(JSON.parse(source.slice(from, to)));
+  const files = docs.map((d) => {
+    if (!/^[a-z0-9-]+$/.test(d.id) || !Array.isArray(d.pages) || !d.pages.length) throw new Error("build: library document " + d.id + " has no page text");
+    const body = JSON.stringify(d.pages);
+    const file = `library/${d.id}.${createHash("sha256").update(body).digest("hex").slice(0, 12)}.json`;
+    d.pagesAsset = file;
+    d.pagesLength = d.pages.length;
+    delete d.pages;
+    return { file, body };
+  });
+  const slim = JSON.stringify(JSON.stringify(docs)).replace(/<\//g, "<\\/");
+  return { text: source.slice(0, from) + slim + source.slice(to), files };
+}
 
 async function main() {
   let src = await readFile(SRC, "utf8");
@@ -902,6 +941,7 @@ async function main() {
       '<link rel="icon" type="image/png" sizes="48x48" href="icons/icon-48.png" />',
       '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />',
       '<meta name="application-name" content="GUIDON" />',
+      ...LAUNCH_TARGETS.map((t) => `<link rel="apple-touch-startup-image" media="screen and (device-width: ${t.w}px) and (device-height: ${t.h}px) and (-webkit-device-pixel-ratio: ${t.ratio}) and (orientation: portrait)" href="icons/${t.file}" />`),
     ].join("\n    "),
     "manifest link"
   );
@@ -979,6 +1019,18 @@ async function main() {
     }
     console.log(`  web/docs/                     ${pdfFiles.length} source PDFs, ${(pdfBytes / 1048576).toFixed(1)} MB (not in dist/, not precached)`);
   }
+
+  // 3c. Reference Library text: one file per publication, read when it is
+  //     opened (loadPages() in src/app-modules/library.js, which says why).
+  //     The name carries a content hash, so an update re-downloads only the
+  //     publications that changed (HASHED in src/sw.js). Precached: reading a
+  //     regulation with no signal is the point of the Library.
+  const library = splitLibraryText(web);
+  web = library.text;
+  // Emptied first: hashed names would otherwise pile up from earlier builds.
+  await rm(join(WEB, "library"), { recursive: true, force: true });
+  await mkdir(join(WEB, "library"), { recursive: true });
+  for (const { file, body } of library.files) await writeFile(join(WEB, file), body);
 
   // 4. The deferral shims and the PWA module, last, so every other module has
   //    already defined itself on G (pdf-defer patches G.pdf456; pdfjs-defer
@@ -1091,6 +1143,7 @@ async function main() {
     "./manifest.webmanifest",
     ...ICON_TARGETS.map((t) => `./icons/${t.file}`),
     ...extracted.map(([file]) => `./assets/${file}`),
+    ...library.files.map(({ file }) => `./${file}`),
   ];
   const hash = createHash("sha256").update(web).update(JSON.stringify(precache)).digest("hex").slice(0, 12);
   let swSrc = await readFile("src/sw.js", "utf8");
@@ -1119,6 +1172,7 @@ async function main() {
   console.log(`  dist/guidon-standalone.html   ${kb(standalone)}   (single file, file:// ready)`);
   console.log(`  dist/guest.html               ${(guest.bytes / 1024).toFixed(1)} KB   (room guest page: schema + ${(guest.coreBytes / 1024).toFixed(1)} KB pure core + view; GUIDON_FORK="guest" x1; no subtle/getUserMedia/wakeLock/storage)`);
   console.log(`  web/index.html                ${kb(web)}   (installable bundle)`);
+  console.log(`  web/library/                  ${library.files.length} publications' text, ${kb(library.files.map((f) => f.body).join(""))}, loaded when opened (precached)`);
   console.log(`  web/sw.js                     cache version ${hash}, ${precache.length} precache entries`);
   console.log(`  fork markers                  dist: GUIDON_FORK="standalone" SINGLEFILE=true; web: GUIDON_FORK="web" SINGLEFILE=false${capsProbeFlag ? " CAPS_PROBE=true" : ""}; sha ${buildSha ? buildSha.slice(0, 7) + (buildDirty ? " (dirty tree)" : "") : "unknown (no git)"}`);
   const inkWeb = inkCounts["web/index.html"];
