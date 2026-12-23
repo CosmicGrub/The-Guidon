@@ -62,6 +62,21 @@ jobs:
           set -euo pipefail
           VERSION="$(node -p "require('./guidon-app/package.json').version")"
           TAG="v${VERSION}"
+          # Same two rules as release-assets.yml and release-apple.yml. A run
+          # on a tag must be for the version that tag's tree names, or it would
+          # rebuild and overwrite (--clobber) an older release's files; and a
+          # .release-trigger push must name the version it would fan out.
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$GITHUB_REF_NAME" != "$TAG" ]; then
+            echo "::error::this run is for tag '$GITHUB_REF_NAME' but package.json there says '$TAG' - refusing to touch the $TAG release"
+            exit 1
+          fi
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF_TYPE" = "branch" ]; then
+            TRIGGER="$(tr -d '\r\n[:space:]' < guidon-app/src/.release-trigger)"
+            if [ "$TRIGGER" != "$TAG" ]; then
+              echo "::error::.release-trigger says '$TRIGGER' but package.json says '$TAG' - refusing to fan out a version nobody asked for"
+              exit 1
+            fi
+          fi
           git rev-parse "${TAG}^{commit}" >/dev/null
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null
           test -f guidon-app/tools/release-gate.mjs || {

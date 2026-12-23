@@ -39,6 +39,10 @@ const browser = await chromium.launch();
 const noise = [];
 
 const MAC_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
+// Pinned, because Playwright's default user agent names the machine the suite
+// runs on, and on a Linux runner that is now (correctly) the Linux branch.
+const WIN_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
+const LINUX_UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko)";
 const IOS_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1";
 
 const SHELLS = {
@@ -101,7 +105,7 @@ const REPO = await (async () => {
   return r;
 })();
 const hex = (seed) => { let h = ""; for (let i = 0; h.length < 64; i++) h += ((seed * 2654435761 + i * 40503) >>> 0).toString(16).padStart(8, "0"); return h.slice(0, 64); };
-const ALIASES = ["GUIDON-android.apk", "GUIDON-windows-setup.exe", "GUIDON-macos-universal.dmg"];
+const ALIASES = ["GUIDON-android.apk", "GUIDON-windows-setup.exe", "GUIDON-macos-universal.dmg", "GUIDON-linux-x86_64.AppImage"];
 function rel(tag, o = {}) {
   const n = Number(tag.replace(/\D/g, "").slice(0, 6)) || 1;
   const assets = o.assets || ALIASES.map((name, i) => ({ name, browser_download_url: `https://github.com/${REPO}/releases/download/${tag}/${name}`, digest: "sha256:" + hex(n + i) }));
@@ -301,7 +305,7 @@ const GOOD_HOST = new RegExp("^https://github\\.com/" + REPO.replace(/[.*+?^${}(
   await ctx.close();
 }
 {
-  const r = await scenario("tauri", ok200([rel("v1.18.2", { name: "Only one" }), rel("v1.18.1")]));
+  const r = await scenario("tauri", ok200([rel("v1.18.2", { name: "Only one" }), rel("v1.18.1")]), { ua: WIN_UA });
   check(/^Version 1\.18\.2 is available \(released 2026-11-\d\d\)\.$/.test(r.v.status), "4. one newer release: 'Version X is available (released <date>).'", r.v.status);
   check(r.v.goHref.endsWith("/v1.18.2/GUIDON-windows-setup.exe") && /^Run the downloaded file to update\. Your study data stays\.$/.test(r.v.nextLine), "4. Windows: the button opens the Windows installer, with the Windows 'what happens next' line", r.v.goHref + " | " + r.v.nextLine);
   check(r.v.items.length === 1 && !/\[/.test(r.v.items[0]), "4. a single newer release is not tagged next/newest", JSON.stringify(r.v.items));
@@ -310,6 +314,16 @@ const GOOD_HOST = new RegExp("^https://github\\.com/" + REPO.replace(/[.*+?^${}(
   const m = await scenario("tauri", ok200([rel("v1.18.2"), rel("v1.18.1")]), { ua: MAC_UA });
   check(m.v.goHref.endsWith("/v1.18.2/GUIDON-macos-universal.dmg"), "4. Mac desktop: the button opens the Mac disk image", m.v.goHref);
   await m.ctx.close();
+  // The Linux desktop app (2026-12-19): its own file, its own next step, the
+  // typed-address fallback, and the release page when no AppImage is attached.
+  const l = await scenario("tauri", ok200([rel("v1.18.2"), rel("v1.18.1")]), { ua: LINUX_UA });
+  check(l.v.goHref.endsWith("/v1.18.2/GUIDON-linux-x86_64.AppImage") && /AppImage/.test(l.v.nextLine) && !/windows/i.test(l.v.goHref), "4. Linux desktop: the button opens the Linux AppImage, never the Windows installer, with the Linux 'what happens next' line", l.v.goHref + " | " + l.v.nextLine);
+  check(l.v.hint2.some((h) => h.startsWith("If nothing opens, type this address into a browser:")) && l.v.address === l.v.goHref, "4. Linux desktop: the download address is also shown as text to type", l.v.address);
+  await l.ctx.close();
+  const noAppImage = [{ name: "GUIDON-windows-setup.exe", browser_download_url: `https://github.com/${REPO}/releases/download/v1.18.2/GUIDON-windows-setup.exe`, digest: null }];
+  const l2 = await scenario("tauri", ok200([rel("v1.18.2", { assets: noAppImage }), rel("v1.18.1")]), { ua: LINUX_UA });
+  check(l2.v.goHref === `https://github.com/${REPO}/releases/tag/v1.18.2` && l2.v.hint2.some((h) => /does not have a Linux AppImage attached yet/.test(h)), "4. Linux desktop, release with no AppImage: the button opens the release page and says why", l2.v.goHref + " | " + JSON.stringify(l2.v.hint2));
+  await l2.ctx.close();
   const f = await open("web", { target: pathToFileURL(resolve("dist/guidon-standalone.html")).href, answer: ok200([rel("v1.18.2"), rel("v1.18.1")]) });
   await go(f.page, "#/share"); await tap(f.page);
   const fv = await view(f.page);

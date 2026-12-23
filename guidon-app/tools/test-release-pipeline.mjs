@@ -805,6 +805,31 @@ try {
     check(/release-out\/GUIDON-linux-x86_64\.AppImage/.test(linuxCode) && /gh release upload/.test(linuxCode), "release-linux.yml uploads the fixed-name AppImage beside the versioned one");
     check(/linux-selftest\.sh/.test(linuxCode), "release-linux.yml self-tests the AppImage before it publishes it");
     check(/runs-on:\s*ubuntu-22\.04/.test(linuxCode), "the Linux build runs on ubuntu-22.04 (old enough glibc for current distros)");
+    // Which release the Linux lane works on: the same rules as the other two
+    // lanes, run for real in a scratch repository whose package.json says
+    // 1.2.3 and which carries both v1.2.3 and v1.2.4.
+    if (BASH) {
+      const repo = path.join(scratch, "resolve-repo-linux");
+      mkdirSync(path.join(repo, "guidon-app", "src"), { recursive: true });
+      mkdirSync(path.join(repo, "guidon-app", "tools"), { recursive: true });
+      writeFileSync(path.join(repo, "guidon-app", "package.json"), '{ "version": "1.2.3" }\n');
+      writeFileSync(path.join(repo, "guidon-app", "tools", "release-gate.mjs"), "process.exit(0);\n");
+      const git = (...args) => spawnSync("git", ["-C", repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...args], { encoding: "utf-8" });
+      git("init", "-q"); git("add", "-A"); git("commit", "-q", "-m", "x"); git("tag", "v1.2.3"); git("tag", "v1.2.4");
+      const step = stepsOf(jobBlock(linuxWf, "resolve")).find((s) => /release-gate\.mjs/.test(s.run || ""));
+      const go = (label, env, trigger) => {
+        writeFileSync(path.join(repo, "guidon-app", "src", ".release-trigger"), (trigger || "v1.0.0") + "\n");
+        return runStep((step && step.run) || "exit 99", { box: sandbox("resolve-linux-" + label), cwd: repo, env });
+      };
+      let r = go("tag-ok", { GITHUB_EVENT_NAME: "push", GITHUB_REF_TYPE: "tag", GITHUB_REF_NAME: "v1.2.3" });
+      check(r.status === 0 && /^tag=v1\.2\.3$/m.test(r.output), "release-linux.yml: a pushed tag that matches package.json resolves to that release", `matching tag: exit ${r.status} ${r.stdout}${r.stderr}`);
+      r = go("tag-mismatch", { GITHUB_EVENT_NAME: "push", GITHUB_REF_TYPE: "tag", GITHUB_REF_NAME: "v1.2.4" });
+      check(r.status === 1 && !/^tag=/m.test(r.output) && /v1\.2\.4/.test(r.stdout), "release-linux.yml: a pushed tag that package.json does not match is refused, instead of overwriting the older release's files", `tag v1.2.4 on a 1.2.3 tree: exit ${r.status}, output ${JSON.stringify(r.output)}`);
+      r = go("dispatch", { GITHUB_EVENT_NAME: "workflow_dispatch", GITHUB_REF_TYPE: "branch", GITHUB_REF_NAME: "main" });
+      check(r.status === 0 && /^tag=v1\.2\.3$/m.test(r.output), "release-linux.yml: a manual run from main (release-cut's dispatch) still resolves", `dispatch: exit ${r.status} ${r.stdout}${r.stderr}`);
+      r = go("trigger-stale", { GITHUB_EVENT_NAME: "push", GITHUB_REF_TYPE: "branch", GITHUB_REF_NAME: "main" }, "v1.2.2");
+      check(r.status === 1 && !/^tag=/m.test(r.output), "release-linux.yml: a .release-trigger push naming another version is refused", `stale trigger: exit ${r.status}, output ${JSON.stringify(r.output)}`);
+    }
     const waits = needsOf(assetsCode);
     check(!waits.some((w) => /linux/i.test(w)), "no release-assets.yml job waits on a Linux job");
     const uses = new Set([...linuxWf.matchAll(/^\s*(?:-\s*)?uses:\s*(\S+)/gm)].map((m) => m[1]));
