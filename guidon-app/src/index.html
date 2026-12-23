@@ -20475,7 +20475,13 @@ window.G = window.G || {};
       // new default on its own once this fires - see the selection-validity
       // check inside draw() - only an explicit row click/Enter (selectTerm)
       // ever changes `selected` again.
-      let selected = sortHits(terms.slice(), "")[0] || null;
+      // The one exception: a Dictionary hit activated in Global Search hands its
+      // acronym over (G.nav, read once), and the view opens on that term with the
+      // search box filled in, so the list shows it too.
+      const seedTerm = G.nav && G.nav.consume("dictionary");
+      const seeded = seedTerm ? terms.find((t) => t.a === seedTerm) : null;
+      if (seeded) search.value = seeded.a;
+      let selected = seeded || sortHits(terms.slice(), "")[0] || null;
 
       function selectTerm(t) {
         selected = t;
@@ -21856,7 +21862,9 @@ window.G = window.G || {};
     back.addEventListener("click", function () { render(mount); });
     wrap.appendChild(back);
 
-    wrap.appendChild(U.el("div", { class: "section-title" }, [f.form + "  —  " + f.title]));
+    // An <h2>, like the catalog above: opened straight from Search, this is the
+    // heading the router moves focus to and a screen reader announces.
+    wrap.appendChild(U.el("div", { class: "section-title" }, [U.el("h2", {}, [f.form + "  —  " + f.title])]));
     var sub = U.el("div", { class: "mini-row" });
     if (f.edition) sub.appendChild(U.el("span", { class: "tag" }, ["Edition " + f.edition]));
     var refText = U.citeText(f.source);
@@ -41314,7 +41322,7 @@ window.G = window.G || {};
       }
       if (activeFilter === "all" || activeFilter === "doctrine") {
         (Array.isArray(doc) ? doc : []).forEach((e) => {
-          if (e._hay === undefined) e._hay = ((e.title||"")+" "+(e.body||"")+" "+(e.topic||"")).toLowerCase();
+          if (e._hay === undefined) e._hay = ((e.title||"")+" "+(e.body||"")+" "+(e.topic||"")+" "+(e.source||[]).map((s)=>s.pub).join(" ")).toLowerCase(); // the citation too: the hit prints it
           if (match(e._hay)) {
             // e.source is a {pub, edition, para, quoteKind}[] array (ROADMAP.md
             // item F), never a plain string - same shape store.doctrine()'s own
@@ -41455,13 +41463,17 @@ window.G = window.G || {};
       // that exact form's detail/replica view directly, same as clicking
       // its catalog card would, rather than landing on the bare catalog.
       if (activeFilter === "all" || activeFilter === "forms") {
+        // f.category is an id ("personnel"); the catalog shows its name
+        // ("Personnel & Readiness"), so the name is what is searched and shown.
+        const formCatName = (f) => ((frm.categories || []).find((c) => c.id === f.category) || {}).title || f.category || "";
         (frm.forms || []).forEach((f) => {
           if (f._hay === undefined) {
-            f._hay = ((f.form||"")+" "+(f.title||"")+" "+(f.purpose||"")+" "+util.citeText(f.source)+" "+(f.category||"")).toLowerCase();
+            f._catName = formCatName(f);
+            f._hay = ((f.form||"")+" "+(f.title||"")+" "+(f.purpose||"")+" "+util.citeText(f.source)+" "+(f.category||"")+" "+f._catName).toLowerCase();
           }
           if (match(f._hay)) {
             allHits.forms.push({ type:"forms", id:f.id, title:(f.form||"")+(f.title ? " — "+f.title : ""),
-              sub:"Forms: "+(f.category||""), meta:util.citeText(f.source), body:f.purpose||"",
+              sub:"Forms: "+f._catName, meta:util.citeText(f.source), body:f.purpose||"",
               route:"#/forms", formSeed:f.id });
           }
         });
@@ -41480,7 +41492,7 @@ window.G = window.G || {};
       if (activeFilter === "all" || activeFilter === "counsel") {
         (cns.skills || []).forEach((sk) => {
           if (sk._hay === undefined) {
-            sk._hay = ((sk.name||"")+" "+(sk.body||"")+" "+(sk.points||[]).join(" ")).toLowerCase();
+            sk._hay = ((sk.name||"")+" "+(sk.body||"")+" "+(sk.points||[]).join(" ")+" "+util.citeText(sk.source)).toLowerCase();
           }
           if (match(sk._hay)) {
             allHits.counsel.push({ type:"counsel", id:sk.name, title:sk.name,
@@ -41523,7 +41535,7 @@ window.G = window.G || {};
       if (activeFilter === "all" || activeFilter === "health") {
         (hlt.skills || []).forEach((sk) => {
           if (sk._hay === undefined) {
-            sk._hay = ((sk.name||"")+" "+(sk.body||"")+" "+(sk.points||[]).join(" ")+" "+(sk.domain||"")).toLowerCase();
+            sk._hay = ((sk.name||"")+" "+(sk.body||"")+" "+(sk.points||[]).join(" ")+" "+(sk.domain||"")+" "+util.citeText(sk.source)).toLowerCase();
           }
           if (match(sk._hay)) {
             allHits.health.push({ type:"health", id:sk.name, title:sk.name,
@@ -41707,6 +41719,9 @@ window.G = window.G || {};
             }
             if (type === "forms" && h.formSeed) {
               G.nav.seed("forms", h.formSeed);
+            }
+            if (type === "dictionary") {
+              G.nav.seed("dictionary", h.id);
             }
             if (type === "screen" && h.settingsAnchor) {
               G.nav.seed("settingsAnchor", h.settingsAnchor);
