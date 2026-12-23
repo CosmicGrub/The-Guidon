@@ -1,0 +1,107 @@
+# GUIDON for iPhone, written in Swift (guidon-ios/). Separate from ios.yml,
+# which checks the web app's own iPhone wrapper and is not affected by this file.
+#
+# The installable file made here is UNSIGNED: there is no Apple certificate or
+# secret in this repository. Whoever installs it signs it with their own Apple ID.
+
+name: iOS native
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, 'claude/native-iphone**']
+    paths:
+      - 'guidon-ios/**'
+      - 'guidon-app/src/**'
+      - '.github/workflows/ios-native.yml'
+  pull_request:
+    paths:
+      - 'guidon-ios/**'
+      - 'guidon-app/src/**'
+      - '.github/workflows/ios-native.yml'
+
+concurrency:
+  group: ios-native-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+    working-directory: guidon-ios
+
+jobs:
+  core:
+    name: Study engine tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container: swift:6.2@sha256:0c3cb5ee1d26d362bed002529027e9eda5389bd67319a2bb0734ede78be6e122
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24
+      - name: Study schedule still matches the web app
+        run: node tools/export-schedule-vectors.mjs --check
+      - name: Export content
+        run: node tools/export-content.mjs
+      - name: Test
+        run: swift test --package-path Packages/GuidonCore
+
+  app:
+    name: Build, drive on a Simulator, package
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24
+      - name: Export content
+        run: node tools/export-content.mjs
+
+      - name: Build the installable file (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild -version
+          xcodebuild -project GuidonNative.xcodeproj -scheme GuidonNative -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build/device \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build 2>&1 | tee build-device.log | grep -E "error:|warning:|BUILD" || true
+          grep -q "BUILD SUCCEEDED" build-device.log
+          mkdir -p build/ipa/Payload
+          cp -R build/device/Build/Products/Release-iphoneos/GuidonNative.app build/ipa/Payload/
+          (cd build/ipa && zip -qry ../GUIDON-iOS.ipa Payload)
+          ls -lh build/GUIDON-iOS.ipa
+      - name: Upload the installable file
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: GUIDON-iOS-unsigned
+          path: guidon-ios/build/GUIDON-iOS.ipa
+          retention-days: 30
+
+      - name: Drive the app on an iPhone 17 Pro Max
+        run: |
+          set -o pipefail
+          UDID="$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          runtimes = json.load(sys.stdin)['devices']
+          print(next(d['udid'] for r in sorted(runtimes, reverse=True) for d in runtimes[r] if d['name'] == 'iPhone 17 Pro Max'))")"
+          xcrun simctl bootstatus "$UDID" -b
+          xcodebuild test -project GuidonNative.xcodeproj -scheme GuidonNative \
+            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build/sim \
+            -resultBundlePath build/result.xcresult CODE_SIGNING_ALLOWED=NO 2>&1 | tee build-sim.log | grep -E "error:|Test Case|TEST |Executed" || true
+          grep -q "TEST SUCCEEDED" build-sim.log
+      - name: Collect screenshots
+        if: always()
+        run: |
+          if [ -d build/result.xcresult ]; then xcrun xcresulttool export attachments --path build/result.xcresult --output-path build/shots; fi
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: native-screenshots
+          path: guidon-ios/build/shots
+          retention-days: 14
+          if-no-files-found: warn
