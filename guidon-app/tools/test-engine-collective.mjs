@@ -17,8 +17,9 @@
  *     the a11y roles / labels / live regions / focus handoffs dropped;
  *   - the completion contract - onExit({completed, cancelled, scenarioId}) -
  *     firing twice, or telling a caller the team CANCELLED after it finished;
- *   - the attempt row (mode "collective") or the scoring rules changing, or a
- *     collective run writing any storage other than that one attempt.
+ *   - the scoring rules changing, or a collective run writing ANY storage:
+ *     a group run is not the device owner's personal record (audit decision
+ *     16), so it adds no attempt row; the team's numbers go only to onExit.
  *
  * PLANTED DEFECTS. The static half runs its detector over planted wrapper
  * text and must catch it (and must NOT fire on a comment or a comparison), so
@@ -359,13 +360,17 @@ await until(page, () => !!document.querySelector("#ec-host .collective-decision"
   const mine = rows.filter((r) => r.scenarioId === "qa-engine-collective-full");
   const row = mine[0] || {};
   const dims = ["Leads", "Develops", "Achieves", "Character", "Presence", "Intellect"];
-  check(mine.length === 1 && rows.length === attemptsBefore + 1, "exactly one attempt was recorded for the run", () => "attempt rows: " + J({ mine: mine.length, total: rows.length, before: attemptsBefore }));
-  check(row.mode === "collective" && row.title === "QA Collective Full" && row.total === 6 && row.choices === 4 && row.outcomeNode === "done",
-    "the attempt row carries mode \"collective\", the title, the team total, the decision count and the outcome node", () => "attempt: " + J(row));
-  check(row.score && dims.every((d) => typeof row.score[d] === "number") && row.score.Leads === 2 && row.score.Achieves === 1 && row.score.Bravo === 3 && row.score.Develops === 0,
-    "the six dimensions all start at 0 and a choice may score a seventh key (collective keeps it; the solo engine ignores it)", () => "attempt score: " + J(row.score));
+  check(mine.length === 0 && rows.length === attemptsBefore, "a finished group run adds no row to the personal attempt log (audit decision 16)", () => "attempt rows: " + J({ mine: mine.length, total: rows.length, before: attemptsBefore }));
   const kvAfter = await kvKeys();
-  check(J(kvAfter) === J(kvBefore), "a whole collective run writes no on-device rows other than the attempt (the kv key set is unchanged)", () => "kv keys changed: " + J({ before: kvBefore, after: kvAfter }));
+  check(J(kvAfter) === J(kvBefore), "a whole collective run writes nothing to the device (the kv key set is unchanged)", () => "kv keys changed: " + J({ before: kvBefore, after: kvAfter }));
+  const team = await page.evaluate(() => new Promise((res) => {
+    const b = [...document.querySelectorAll("#ec-host .collective-outcome button")].find((x) => x.textContent === "Done");
+    const before = window.__ecCalls.length; if (b) b.click();
+    setTimeout(() => res(window.__ecCalls.slice(before)), 50);
+  }));
+  const t = (team[0] && team[0].team) || {};
+  check(team.length === 1 && team[0].completed === true && t.total === 6 && t.choices === 4 && t.score && dims.every((d) => typeof t.score[d] === "number") && t.score.Leads === 2 && t.score.Achieves === 1 && t.score.Bravo === 3 && t.score.Develops === 0,
+    "Done hands the caller the team result: total, decision count, and the six dimensions from 0 plus a seventh key a choice scored (collective keeps it; the solo engine ignores it)", () => "onExit: " + J(team));
 }
 
 /* =====================================================================
@@ -461,7 +466,7 @@ await until(page, () => !!document.querySelector("#ec-host .collective-decision"
   check(firstTotal && secondTotal && firstTotal[1] === secondTotal[1] && firstTotal[2] === secondTotal[2] && secondTotal[1] === "1" && secondTotal[2] === "1",
     "a replay starts from zero: the second run's score and decision count equal the first's, not the two added together", () => "replay totals: " + J({ firstTotal, secondTotal }));
   const replayRows = (await attempts()).filter((r) => r.scenarioId === "qa-ec-replay");
-  check(replayRows.length === 2 && replayRows.every((r) => r.mode === "collective" && r.total === 1), "each finished run of a replay is its own attempt row", () => "replay attempts: " + J(replayRows));
+  check(replayRows.length === 0, "replayed group runs add no personal attempt rows either", () => "replay attempts: " + J(replayRows));
   await click(/^Replay collective lane$/);
   await click(/^Exit$/);
   const replayCalls = await calls();
@@ -536,14 +541,29 @@ await until(page, () => !!document.querySelector("#ec-host .collective-decision"
     if (decision < 3) await click(/^Continue$/); // past the bridge beat between decisions
   }
   await waitAar();
-  const rows = (await attempts()).filter((r) => r.scenarioId === "sc-collective-decision-relay");
-  const last = rows[rows.length - 1] || {};
-  check((await attempts()).length === n0 + 1 && last.mode === "collective" && last.choices === 5 && last.outcomeNode === "good",
-    "the shipped Collective Decision Relay plays through three team decisions to its good ending and logs one collective attempt", () => "relay attempt: " + J(last));
+  const relayAar = await hostText();
+  check((await attempts()).length === n0 && /Team score: \d+ · 5 decisions/.test(relayAar),
+    "the shipped Collective Decision Relay plays through three team decisions (5 choices) to its AAR and logs no personal attempt", () => "relay AAR: " + relayAar.slice(0, 300));
   check(J(await kvKeys()) === J(kv0), "...and writes nothing else to the device", "the relay wrote a kv row");
   await click(/^Done$/);
   const relayCalls = await calls();
-  check(relayCalls.length === 1 && relayCalls[0].completed === true && relayCalls[0].scenarioId === "sc-collective-decision-relay", "...and Done reports the relay as completed", () => "relay exit calls: " + J(relayCalls));
+  check(relayCalls.length === 1 && relayCalls[0].completed === true && relayCalls[0].scenarioId === "sc-collective-decision-relay" && relayCalls[0].team && relayCalls[0].team.choices === 5, "...and Done reports the relay as completed, with the team's 5 decisions", () => "relay exit calls: " + J(relayCalls));
+}
+
+/* =====================================================================
+   8. Group runs logged before audit decision 16 no longer count
+   ===================================================================== */
+{
+  const prog = await page.evaluate(async () => {
+    const G = window.G, id = "qa-old-collective-row";
+    await G.db.saveAttempt({ id: "qa-old-" + Date.now(), scenarioId: id, title: "Old group run", mode: "collective", score: { Leads: 9 }, total: 9, choices: 3, ts: Date.now() });
+    await new Promise((r) => setTimeout(r, 5200)); // past getProgress()'s 5 s cache
+    const p = await G.store.getProgress();
+    const seen = (xs) => (xs || []).some((a) => a && a.scenarioId === id);
+    return { completed: (p.completedIds || []).includes(id), recent: seen(p.recent), week: seen(p.last7Days), weeks: seen(p.last12Weeks) };
+  });
+  check(!prog.completed && !prog.recent && !prog.week && !prog.weeks,
+    "an old collective attempt row is left out of personal progress: completed scenarios, recent AARs, the 7-day chart and the 12-week heatmap", () => "progress: " + J(prog));
 }
 
 expectNoConsoleNoise(noise);
