@@ -123,7 +123,6 @@ jobs:
           print(next(d['udid'] for r in sorted(runtimes, reverse=True) for d in runtimes[r] if d['name'] == 'iPhone 17 Pro Max'))")"
           xcrun simctl bootstatus "$UDID" -b > /dev/null
           mkdir -p build/shots
-          (while sleep 12; do pgrep -x GuidonNative > /dev/null && sample GuidonNative 2 -file "build/shots/sample-$(date +%H%M%S).txt" > /dev/null 2>&1; done) &
           xcodebuild test -project GuidonNative.xcodeproj -scheme GuidonNative \
             -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build/sim \
             -only-testing:GuidonNativeUITests/${{ matrix.tests }} \

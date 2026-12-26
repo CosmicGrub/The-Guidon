@@ -39,16 +39,22 @@ class SectionCase: XCTestCase {
     fileprivate func open(_ title: String, file: StaticString = #filePath, line: UInt = #line) {
         let row = app.staticTexts[title].firstMatch
         _ = row.waitForExistence(timeout: 3)
-        scroll(to: row)
+        scroll(to: row, clearOfBars: true)
         XCTAssertTrue(row.exists, "\(title) was not in the list", file: file, line: line)
         row.tap()
     }
 
-    fileprivate func scroll(to element: XCUIElement) {
+    fileprivate func scroll(to element: XCUIElement, clearOfBars: Bool = false) {
         for step in 0..<12 {
-            if element.exists, element.isHittable { return }
+            if element.exists, element.isHittable, !clearOfBars || isClear(element) { return }
             if step < 6 { app.swipeUp() } else { app.swipeDown() }
         }
+    }
+
+    /// A row under the title bar or the tab bar can count as hittable, but the bar gets the tap.
+    private func isClear(_ element: XCUIElement) -> Bool {
+        let y = element.frame.midY
+        return y > 120 && y < app.frame.height - 120
     }
 
     fileprivate func back() { app.navigationBars.buttons.element(boundBy: 0).tap() }
