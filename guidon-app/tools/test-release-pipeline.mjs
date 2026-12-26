@@ -463,6 +463,8 @@ try {
   check(/workflow_run:\s*\n\s+workflows: \[CI\]\s*\n\s+types: \[completed\]/.test(onBlock), "pages.yml runs when the CI workflow completes");
   const pagesBuild = jobBlock(pages, "build") || "";
   check(/workflow_run\.conclusion == 'success'/.test(pagesBuild) && /workflow_run\.event == 'push'/.test(pagesBuild), "pages.yml only builds when that CI run SUCCEEDED for a push to main");
+  check(/run: npm run icons|\n\s+npm run icons\n/.test(pagesBuild) && /must be in the upload/.test(pagesBuild),
+    "pages.yml draws the icons and refuses to publish without them", "pages.yml publishes the live app with no icons - every icon and iPhone launch image would 404");
   check(/ref: \$\{\{ github\.event\.workflow_run\.head_sha \|\| github\.sha \}\}/.test(pagesBuild), "pages.yml checks out the exact commit CI tested, not whatever main is by now");
   const manualGate = stepNamed(stepsOf(pagesBuild), "Manual runs need green CI too");
   check(!!manualGate && /workflow_dispatch/.test(manualGate.if || "") && /release-gate\.mjs/.test(manualGate.run || ""), "a manual Pages deploy is held to the same green-CI rule");
