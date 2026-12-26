@@ -884,7 +884,7 @@ try {
       "ci.yml runs no bare `playwright install --with-deps` or `apt-get install`: both browser-install steps and the font step go through tools/ci-browser-setup.sh", "ci.yml still has an unbounded apt step or does not call tools/ci-browser-setup.sh (calls: " + JSON.stringify(setupCalls) + ")");
     check(setupScript.length > 0 && /\bfor attempt in 1 2 3\b/.test(setupScript) && (setupScript.match(/\btimeout --kill-after=\d+ \d+\b/g) || []).length >= 3 && /Acquire::http::Timeout/.test(setupScript) && /DPkg::Lock::Timeout/.test(setupScript) && /exit 1/.test(setupScript),
       "the setup script bounds every apt call with `timeout`, retries the browser libraries three times, tells apt to drop a stalled connection and to wait for its lock, and fails with a message when all attempts fail", "tools/ci-browser-setup.sh lost its retry/timeout structure");
-    check(/trying again"\n\s+clear_stuck_apt\n/.test(setupScript) && /pkill -KILL -x apt-get/.test(setupScript) && /dpkg --configure -a/.test(setupScript),
+    check(/\n\s+clear_stuck_apt\n\s+sleep \d+\n\s+done\n/.test(setupScript) && /pkill -KILL -x apt-get/.test(setupScript) && /dpkg --configure -a/.test(setupScript),
       "a failed attempt's leftover apt-get is ended before the next try, so the retries do not wait behind its dpkg lock", "the setup script retries without ending a leftover apt-get: attempts 2 and 3 can only wait for the first one's lock");
     const setupSyntax = spawnSync("bash", ["-n", "tools/ci-browser-setup.sh"], { encoding: "utf-8" });
     check(setupSyntax.status === 0 || setupSyntax.error, "the setup script parses as bash" + (setupSyntax.error ? " (bash is not available here, so not checked)" : ""), "bash -n tools/ci-browser-setup.sh failed: " + setupSyntax.stderr);
