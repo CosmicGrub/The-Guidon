@@ -36,7 +36,8 @@ final class StudyFlowTests: XCTestCase {
         shoot("03-card-answer")
         app.buttons["grade-0"].tap()
 
-        for _ in 0..<30 where !app.staticTexts["setComplete"].exists {
+        for _ in 0..<30 {
+            if app.staticTexts["setComplete"].exists { break }
             guard app.buttons["showAnswer"].waitForExistence(timeout: 5) else { break }
             app.buttons["showAnswer"].tap()
             tap(app.buttons["grade-2"])
@@ -75,7 +76,8 @@ final class StudyFlowTests: XCTestCase {
         first.tap()
         XCTAssertTrue(app.buttons["choice-0"].waitForExistence(timeout: 5))
         shoot("07-scenario-choice")
-        for step in 0..<40 where !app.buttons["scenarioDone"].exists {
+        for step in 0..<40 {
+            if app.buttons["scenarioDone"].exists { break }
             if app.buttons["scenarioContinue"].exists { app.buttons["scenarioContinue"].tap() } else {
                 tap(app.buttons["choice-0"])
                 if step == 0 { sleep(1); shoot("08-scenario-feedback") }

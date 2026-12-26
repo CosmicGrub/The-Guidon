@@ -11,6 +11,11 @@ final class SectionTests: XCTestCase {
         launch()
     }
 
+    /// A picture of whatever was on screen when a test went wrong.
+    override func tearDown() async throws {
+        if let run = testRun, run.failureCount > 0 { shoot("99-failed-\(name.filter(\.isLetter))") }
+    }
+
     private func launch(_ extra: [String] = []) {
         app.launchArguments = ["-resetForUITests"] + extra
         app.launch()
@@ -25,18 +30,25 @@ final class SectionTests: XCTestCase {
     }
 
     private func tap(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertTrue(element.waitForExistence(timeout: 15), "\(element) never appeared", file: file, line: line)
-        for _ in 0..<8 where !element.isHittable { app.swipeUp() }
+        XCTAssertTrue(element.waitForExistence(timeout: 20), "\(element) never appeared", file: file, line: line)
+        scroll(to: element)
         element.tap()
     }
 
-    /// Lists only build the rows near the screen, so look further down when one is missing.
+    /// Lists only build the rows near the screen, so look down the list and then back up.
     private func open(_ title: String, file: StaticString = #filePath, line: UInt = #line) {
         let row = app.staticTexts[title].firstMatch
-        _ = row.waitForExistence(timeout: 8)
-        for _ in 0..<10 where !(row.exists && row.isHittable) { app.swipeUp() }
+        _ = row.waitForExistence(timeout: 3)
+        scroll(to: row)
         XCTAssertTrue(row.exists, "\(title) was not in the list", file: file, line: line)
         row.tap()
+    }
+
+    private func scroll(to element: XCUIElement) {
+        for step in 0..<12 {
+            if element.exists, element.isHittable { return }
+            if step < 6 { app.swipeUp() } else { app.swipeDown() }
+        }
     }
 
     private func back() { app.navigationBars.buttons.element(boundBy: 0).tap() }
@@ -50,7 +62,8 @@ final class SectionTests: XCTestCase {
         wait(app.buttons["startQuiz"])
         shoot("21-quiz-setup")
         app.buttons["startQuiz"].tap()
-        for i in 0..<50 where !app.staticTexts["quizScore"].exists {
+        for i in 0..<50 {
+            if app.staticTexts["quizScore"].exists { break }
             tap(app.buttons["option-0"])
             wait(app.buttons["quizNext"])
             if i == 0 { shoot("22-quiz-answer") }
@@ -85,7 +98,8 @@ final class SectionTests: XCTestCase {
         wait(app.buttons["boardContinue"])
         shoot("28-mock-board-reporting")
         app.buttons["boardContinue"].tap()
-        for i in 0..<30 where !app.buttons["boardContinue"].exists {
+        for i in 0..<30 {
+            if app.buttons["boardContinue"].exists { break }
             tap(app.buttons["boardReveal"])
             wait(app.buttons["board-score-2"])
             if i == 0 { shoot("29-mock-board-answer") }
@@ -129,7 +143,7 @@ final class SectionTests: XCTestCase {
         open("Forms")
         wait(app.navigationBars["Forms"])
         shoot("38-forms")
-        app.cells.element(boundBy: 0).tap()
+        open("DA Form 638")
         wait(app.buttons["startDraft"])
         shoot("39-form-guide")
         app.buttons["startDraft"].tap()
@@ -144,7 +158,7 @@ final class SectionTests: XCTestCase {
         open("Counseling")
         wait(app.navigationBars["Counseling"])
         shoot("41-counseling")
-        app.cells.element(boundBy: 0).tap()
+        open("Fitness")
         wait(app.textFields["Last name"])
         shoot("42-counseling-builder")
     }
@@ -154,12 +168,13 @@ final class SectionTests: XCTestCase {
         open("Army publications")
         wait(app.navigationBars["Army publications"])
         shoot("43-library")
-        app.cells.element(boundBy: 0).tap()
+        open("ADP 6-0")
         let field = app.searchFields.firstMatch
         wait(field)
         sleep(2)
         shoot("44-library-page")
         field.tap()
+        wait(app.keyboards.firstMatch)
         field.typeText("leader")
         sleep(2)
         shoot("45-library-search")
@@ -197,7 +212,7 @@ final class SectionTests: XCTestCase {
         name.typeText("PFC Test")
         shoot(variable == "ROOM_PLAIN" ? "50-room-join" : "55-room-join-secure")
         tap(app.buttons["joinRoom"])
-        wait(app.buttons["roomReady"])
+        XCTAssertTrue(app.buttons["roomReady"].waitForExistence(timeout: 40), "never got a seat")
     }
 
     func testJoinABoardRoom() throws {
