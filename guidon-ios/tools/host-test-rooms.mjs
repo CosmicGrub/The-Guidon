@@ -36,8 +36,8 @@ setInterval(() => {
 
 // xcodebuild hands TEST_RUNNER_X to the tests as X.
 writeFileSync(out + ".part", [
-  "TEST_RUNNER_ROOM_PLAIN='http://127.0.0.1:" + server.port + "/j/ALPHA-BRAVO-42'",
-  "TEST_RUNNER_ROOM_SECURE='https://127.0.0.1:" + server.tlsPort + "/j/ECHO-TANGO-07#pin=" + server.identity.spkiSha256 + "'", "",
+  "TEST_RUNNER_ROOM_PLAIN=http://127.0.0.1:" + server.port + "/j/ALPHA-BRAVO-42",
+  "TEST_RUNNER_ROOM_SECURE=https://127.0.0.1:" + server.tlsPort + "/j/ECHO-TANGO-07#pin=" + server.identity.spkiSha256, "",
 ].join("\n"));
 renameSync(out + ".part", out);
 console.log("rooms open");

@@ -59,7 +59,7 @@ jobs:
     # The Intel image has the same Xcode. GitHub twice dropped this job for lack of
     # free Apple Silicon Macs, and using it also leaves those for ios.yml.
     runs-on: macos-26-intel
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
@@ -67,6 +67,15 @@ jobs:
           node-version: 24
       - name: Export content
         run: node tools/export-content.mjs && node tools/export-reference.mjs
+
+      - name: Open Study Rooms for the tests to join
+        run: |
+          mkdir -p build
+          nohup node tools/host-test-rooms.mjs build/rooms.env > build/rooms.log 2>&1 &
+          for _ in $(seq 60); do [ -s build/rooms.env ] && break; sleep 1; done
+          cat build/rooms.log
+          [ -s build/rooms.env ]
+          cat build/rooms.env >> "$GITHUB_ENV"
 
       - name: Build the installable file (unsigned)
         run: |
@@ -94,15 +103,14 @@ jobs:
           import json, sys
           runtimes = json.load(sys.stdin)['devices']
           print(next(d['udid'] for r in sorted(runtimes, reverse=True) for d in runtimes[r] if d['name'] == 'iPhone 17 Pro Max'))")"
-          xcrun simctl bootstatus "$UDID" -b
-          node tools/host-test-rooms.mjs build/rooms.env > build/rooms.log 2>&1 &
-          trap "kill $! || true" EXIT
-          for _ in $(seq 20); do [ -s build/rooms.env ] && break; sleep 0.5; done
-          set -a; . build/rooms.env; set +a
+          xcrun simctl bootstatus "$UDID" -b > /dev/null
           xcodebuild test -project GuidonNative.xcodeproj -scheme GuidonNative \
             -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build/sim \
             -resultBundlePath build/result.xcresult CODE_SIGNING_ALLOWED=NO 2>&1 | tee build-sim.log | grep -E "error:|Test Case|TEST |Executed" || true
-          grep -q "TEST SUCCEEDED" build-sim.log
+      - name: The tests ran and passed
+        if: always()
+        run: |
+          grep "TEST SUCCEEDED" build-sim.log || { cat build/rooms.log; exit 1; }
       - name: Collect screenshots
         if: always()
         run: |
