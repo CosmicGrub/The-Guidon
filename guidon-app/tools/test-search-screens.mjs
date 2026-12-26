@@ -198,6 +198,28 @@ if (fmCard) {
   fmVisible
     ? ok("the Forms Fill Mode panel is actually visible (not display:none) after Advanced opened")
     : bad("the Forms Fill Mode panel is still hidden after the Advanced section supposedly opened");
+  const fmFocused = await until(page, () => document.activeElement && document.activeElement.id === "settings-formsmode-panel", undefined, { timeout: 3000 });
+  fmFocused
+    ? ok("the Forms Fill Mode panel receives real focus, like every other settings hit")
+    : bad("the Forms Fill Mode panel never received focus (focus is on " + (await page.evaluate(() => document.activeElement && (document.activeElement.id || document.activeElement.tagName))) + ")");
+  // Same hit with reduced motion on: the jump must not animate.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.evaluate(() => {
+    window.__scrollModes = [];
+    const real = Element.prototype.scrollIntoView;
+    window.__realScroll = real;
+    Element.prototype.scrollIntoView = function (o) { if (/^settings-/.test(this.id)) window.__scrollModes.push(this.id + ":" + (o && o.behavior)); return real.apply(this, arguments); };
+  });
+  await backToSearch();
+  await search("PDF replica overlay");
+  const again = await findHitTitled("Forms Fill Mode");
+  if (again) await again.evaluate((c) => c.click());
+  await until(page, () => window.__scrollModes.length > 0, undefined, { timeout: 3000 });
+  const modes = await page.evaluate(() => { Element.prototype.scrollIntoView = window.__realScroll; return window.__scrollModes; });
+  await page.emulateMedia({ reducedMotion: null });
+  modes.length === 1 && modes[0] === "settings-formsmode-panel:auto"
+    ? ok("with reduced motion on, jumping to an Advanced setting does not animate the scroll")
+    : bad("reduced motion ignored on the way to an Advanced setting: " + JSON.stringify(modes));
 } else {
   bad('query "PDF replica overlay" did not surface the "Settings — Forms Fill Mode" screen entry');
 }

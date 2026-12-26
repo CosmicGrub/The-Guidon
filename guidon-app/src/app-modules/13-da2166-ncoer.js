@@ -92,9 +92,9 @@
         example: ["Identified a recurring maintenance-request bottleneck and proposed a fix GCSS-Army adopted battalion-wide"] }
     );
     raterSection.fields.push({
-      id: "raterComments", label: "Rater overall comments (mandatory)", type: "bullets", maxLines: 4, maxChars: 110,
-      example: ["Top 10% of SSGs rated this period; promote ahead of peers to SFC"],
-      guide: "Every NCOER requires rater comments comparing the rated NCO to peers of the same grade - generic praise (“outstanding NCO”) does not compete with specific, quantified bullets."
+      id: "raterComments", label: "Rater overall comments (Part IV, block i - mandatory)", type: "bullets", maxLines: 4, maxChars: 110,
+      example: ["Top 2 of 14 SSGs I have rated; section led the battalion in readiness all four quarters"],
+      guide: "The rater compares the NCO's PERFORMANCE with others of the same rank, and leaves out potential (promotion, schooling, future assignments): on an NCOER those comments are reserved for the senior rater (AR 623-3, para 1-9d). Generic praise (“outstanding NCO”) does not compete with specific, quantified bullets."
     });
   }
 

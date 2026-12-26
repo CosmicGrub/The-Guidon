@@ -7,7 +7,7 @@
 
    Scope, deliberately: operational-level leadership (ADP 6-22 Chapters 9-10,
    Organizational and Strategic Leadership), mission command / command and
-   control at echelon (ADP 6-0, FM 6-0), senior-NCO rater responsibilities on
+   control at echelon (ADP 6-0, FM 5-0), senior-NCO rater responsibilities on
    the NCOER (AR 623-3), unit readiness reporting at battalion/brigade
    (AR 220-1), and talent management — the material a Soldier preparing for
    MLC or the MSG board actually needs, not a rehash of the E4-E6 MDMP/
@@ -59,9 +59,9 @@
       "Branch-immaterial — like BLC, and unlike the branch/MOS-specific ALC and SLC. MLC classes are mixed-MOS: Sergeants First Class and Master Sergeants from across the Army train together on the same operational/staff-level material rather than a branch-specific program.",
       "AR 350-1, para 3-38a (1 Jun 2025)", "MLC — branch-immaterial", TIER_78],
     ["mlc-course-03", CAT_MLC,
-      "According to AR 350-1, what subject area does MLC cover that was not part of the NCOPDS courses below it?",
-      "Understanding and applying the Military Decision-Making Process (MDMP). AR 350-1 para 3-38a lists it among MLC's areas of study alongside public speaking, other services' capabilities, mission command, decisive action, organizational management, and inter-agency/multinational considerations — MDMP was newly introduced to MLC's program of instruction as part of the course's redesign.",
-      "AR 350-1, para 3-38a (1 Jun 2025)", "MLC — MDMP newly added", TIER_78],
+      "According to AR 350-1, which planning process is one of MLC's areas of study?",
+      "The Military Decision-Making Process (MDMP). AR 350-1 para 3-38a lists understanding and applying it among MLC's areas of study, alongside public speaking, other services' capabilities, mission command, decisive action, organizational management, and inter-agency/multinational considerations. MDMP is new to MLC's redesigned program, not new to NCOs: ALC already introduces it.",
+      "AR 350-1, para 3-38a (1 Jun 2025)", "MLC — MDMP as an area of study", TIER_78],
     ["mlc-course-04", CAT_MLC,
       "Per DA PAM 600-25, what specific skill areas is the Master Leader Course designed to challenge and educate selected Sergeants First Class in?",
       "DA PAM 600-25, para 2-12e(4) (11 Sep 2023): professional writing, communication skills, public speaking, critical thinking, organizational and command leadership, management skills, joint and operational level of war fighting, discipline, readiness, health, and administrative requirements.",
@@ -93,8 +93,8 @@
     // ---- ADP 6-22 Organizational Leadership (Chapter 9) ----------------
     ["mlc-org-01", CAT_MLC,
       "ADP 6-22 organizes both organizational and strategic leadership around the same three core-competency categories as direct leadership. What are they, and where does Chapter 9 (Organizational Leadership) address each?",
-      "Leads, Develops, and Achieves — the same three competency categories from the Army Leadership Requirements Model, scaled up. Chapter 9 addresses them at organizational scope under Leading (para 9-1), Developing (para 9-3), and Achieving (para 9-6).",
-      "ADP 6-22, Ch 9 (paras 9-1, 9-3, 9-6)", "Organizational leadership — chapter structure", TIER_78],
+      "Leads, Develops, and Achieves — the same three competency categories from the Army Leadership Requirements Model, scaled up. Chapter 9 addresses them at organizational scope under Leading (para 9-1), Developing (para 9-17), and Achieving (para 9-34).",
+      "ADP 6-22, Ch 9 (paras 9-1, 9-17, 9-34)", "Organizational leadership — chapter structure", TIER_78],
     ["mlc-org-02", CAT_MLC,
       "What specific two-way communication responsibility does ADP 6-22 assign to an organizational-level leader that a direct leader typically does not carry?",
       "Communicating intent two echelons down and understanding intent two echelons up — a responsibility ADP 6-22 assigns specifically at the organizational level (para 1-128), because an organizational leader no longer gives daily face-to-face guidance to every subordinate the way a direct leader does.",
@@ -104,9 +104,9 @@
       "Through personal observation and visits — ADP 6-22 para 1-129 describes organizational leaders regularly and personally interacting with subordinates and using observation and visits to assess how well subordinates understand and are executing intent, rather than relying only on reports.",
       "ADP 6-22, para 1-129", "Organizational leadership — verifying understanding of intent", TIER_78],
     ["mlc-org-04", CAT_MLC,
-      "At the organizational level, what does 'Develops' (Chapter 9, para 9-3) shift toward compared to a direct leader developing individual Soldiers?",
+      "At the organizational level, what does 'Develops' (Chapter 9, para 9-17) shift toward compared to a direct leader developing individual Soldiers?",
       "Developing the organization's bench strength and leader pipeline at scale — deliberately building subordinate leaders (not just subordinate Soldiers) who can themselves lead through others, since an organizational leader's own effectiveness depends on the quality of the leaders one echelon down running the organizations underneath them.",
-      "ADP 6-22, Ch 9, para 9-3 (Developing)", "Organizational leadership — Develops at scale", TIER_78],
+      "ADP 6-22, Ch 9, para 9-17 (Developing)", "Organizational leadership — Develops at scale", TIER_78],
     ["mlc-org-05", CAT_MLC,
       "Does rank by itself determine whether a senior NCO is operating at the direct, organizational, or strategic leadership level, per ADP 6-22?",
       "No. ADP 6-22 para 1-123 is explicit: 'Rank does not generally determine the difference between organizational and strategic leaders, positions do.' A battalion command sergeant major and the Sergeant Major of the Army hold comparable rank but operate at very different leadership levels because of the position, not the grade.",
@@ -115,8 +115,8 @@
     // ---- ADP 6-22 Strategic Leadership (Chapter 10) --------------------
     ["mlc-strat-01", CAT_MLC,
       "ADP 6-22 Chapter 10 covers Strategic Leadership using the same Leading/Developing/Achieving frame as Chapter 9. At what paragraphs does each begin?",
-      "Leading at para 10-2, Developing at para 10-5, and Achieving at para 10-7.",
-      "ADP 6-22, Ch 10 (paras 10-2, 10-5, 10-7)", "Strategic leadership — chapter structure", TIER_78],
+      "Leading at para 10-11, Developing at para 10-30, and Achieving at para 10-44.",
+      "ADP 6-22, Ch 10 (paras 10-11, 10-30, 10-44)", "Strategic leadership — chapter structure", TIER_78],
     ["mlc-strat-02", CAT_MLC,
       "Why do strategic leaders, per ADP 6-22, often not see the results of their own decisions during their own tenure?",
       "Because they take a long-term approach to planning, preparing, executing, and assessing (para 1-132) — decisions like Army modernization or major policy/culture shifts play out over years, well past a single senior leader's assignment. That makes sound judgment in selecting and developing subordinates who will carry the work forward especially important.",
@@ -124,7 +124,7 @@
     ["mlc-strat-03", CAT_MLC,
       "A senior NCO at the organizational level (brigade/battalion CSM, MSG staff NCO) does not personally 'sit' at the strategic level, but ADP 6-22 still expects strategic-level judgment from them in what way?",
       "By preparing the force and its people for future missions and change — an organizational leader executes and interprets strategic-level direction (Army modernization, new equipment, new doctrine) for the formation, translating it into something subordinate units can actually train to and execute, which is itself part of what ADP 6-22's Achieving competency at the organizational level requires.",
-      "ADP 6-22, Ch 9 (Achieving, para 9-6); Ch 10 (para 1-130)", "Organizational leaders as the bridge to strategic direction", TIER_78],
+      "ADP 6-22, Ch 9 (Achieving, para 9-34); Ch 10 (para 1-130)", "Organizational leaders as the bridge to strategic direction", TIER_78],
     ["mlc-strat-04", CAT_MLC,
       "Per ADP 6-22, roughly how large a population can a strategic leader's decisions influence, and what perspective do they apply that direct and organizational leaders typically do not?",
       "Several thousand to hundreds of thousands of people. Strategic leaders apply a global, regional, national, and societal perspective, and weigh factors — congressional hearings, Army-wide budget constraints, systems acquisition, inter-service and international cooperation — that do not arise at the direct or organizational level.",
@@ -156,11 +156,11 @@
       "Running the section that actually operates the C2 system day to day — enforcing standards on the information flowing through it, training and supervising the Soldiers who run the equipment and battle-tracking, and giving the commander and staff a continuously accurate, disciplined picture rather than a stale one. ADP 6-0 frames the C2 system as people, processes, networks/data, and C2 nodes working together; senior NCOs are frequently the ones who make the 'people and processes' half of that actually function under pressure.",
       "ADP 6-0, Command and Control (7 Jul 2026), Ch 4", "C2 system — senior NCO's contribution", TIER_78],
 
-    // ---- FM 6-0 / ADP 5-0: MDMP at the senior-NCO/staff level ----------
+    // ---- FM 5-0 / ADP 5-0: MDMP at the senior-NCO/staff level ----------
     ["mlc-mdmp-01", CAT_MC,
-      "The Military Decision-Making Process is detailed in FM 6-0. As a senior NCO now expected to understand and apply MDMP (per AR 350-1's MLC course description), what running product are you most likely to be asked to build or maintain to support Mission Analysis?",
+      "The Military Decision-Making Process is detailed in FM 5-0. As a senior NCO now expected to understand and apply MDMP (per AR 350-1's MLC course description), what running product are you most likely to be asked to build or maintain to support Mission Analysis?",
       "A running estimate for your own functional area (personnel, logistics/sustainment, training/readiness, or similar) — a continuously updated staff product that tracks the current status, facts, assumptions, and risks in that area so the commander and planning staff can draw on it during Mission Analysis and course-of-action development, rather than starting from zero each time.",
-      "FM 6-0; ADP 5-0", "MDMP — the senior NCO's running estimate", TIER_78],
+      "FM 5-0; ADP 5-0", "MDMP — the senior NCO's running estimate", TIER_78],
     ["mlc-mdmp-02", CAT_MC,
       "What are the Operations Process's four activities per ADP 5-0, and how does a senior NCO's contribution differ across them compared to a direct-level NCO's?",
       "Plan, Prepare, Execute, and Assess. A direct-level NCO is mostly consumer/executor of the plan produced by this process; a senior NCO at battalion/brigade is more often a contributor DURING Plan (through staff estimates and MDMP participation) and a key set of eyes during Assess — feeding real, on-the-ground readiness and training data back into the process rather than only receiving orders from it.",
@@ -168,21 +168,21 @@
     ["mlc-mdmp-03", CAT_MC,
       "During MDMP's Mission Analysis step, a senior NCO's running estimate surfaces a real resourcing risk, but the unit's planning timeline does not allow it to be fully war-gamed before the commander must approve a course of action. What is the doctrinally sound move?",
       "Report the risk to the staff and commander clearly and in time to inform the decision, rather than either burying it to avoid slowing the timeline or unilaterally trying to resolve it outside the planning process. MDMP is built to accept incomplete information under time pressure — the senior NCO's job is to make sure the commander's decision is made with the risk known, not to guarantee the risk gets solved before a decision is reached.",
-      "FM 6-0; ADP 5-0", "MDMP — reporting risk under time pressure", TIER_78],
+      "FM 5-0; ADP 5-0", "MDMP — reporting risk under time pressure", TIER_78],
 
     // ---- AR 623-3: the senior NCO as RATER on the NCOER ---------------
     ["mlc-ncoer-01", CAT_MLC,
       "Under AR 623-3, what is the minimum number of calendar days a rater must supervise a rated NCO before qualifying to rate that Soldier?",
-      "90 calendar days.",
-      "AR 623-3", "NCOER — rater minimum qualifying period", TIER_78],
+      "90 calendar days. For Army Reserve (TPU, DIMA and drilling IRR) and Army National Guard Soldiers it is 120 calendar days.",
+      "AR 623-3, para 2-5a(2)", "NCOER — rater minimum qualifying period", TIER_78],
     ["mlc-ncoer-02", CAT_MLC,
       "Under AR 623-3, what is the minimum qualifying period for a senior rater, and who is the senior rater in the rating chain?",
-      "60 calendar days. The senior rater is the immediate supervisor of the rater — one step further up the rating chain from the person who directly supervises the rated NCO day to day.",
-      "AR 623-3", "NCOER — senior rater minimum qualifying period and position", TIER_78],
+      "60 calendar days, or 90 calendar days for Army Reserve (TPU, DIMA and drilling IRR) and Army National Guard Soldiers. The senior rater is the immediate supervisor of the rater — one step further up the rating chain from the person who directly supervises the rated NCO day to day.",
+      "AR 623-3, para 2-7b(3)", "NCOER — senior rater minimum qualifying period and position", TIER_78],
     ["mlc-ncoer-03", CAT_MLC,
       "As a newly-promoted senior NCO now serving as a RATER for the first time (rather than only as a rated Soldier), what does AR 623-3 hold you responsible for that a first-time rated Soldier does not have to think about?",
-      "Directing and honestly assessing the rated NCO's actual performance and potential, and doing so consistently across everyone you rate — 'rater tendency' (a pattern of inflated or deflated ratings from one rater) is a documented problem AR 623-3's system is built to make visible over time, so an inflated first NCOER sets an inaccurate baseline the rated NCO and the Army both have to live with.",
-      "AR 623-3", "NCOER — first-time rater responsibility and rater tendency", TIER_78],
+      "Directing and honestly assessing the rated NCO's actual performance, and doing so consistently across everyone you rate. On an NCOER, comments on potential are reserved for the senior rater (para 1-9d). It matters because 'rater tendency' (a pattern of inflated or deflated ratings from one rater) is a documented problem AR 623-3's system is built to make visible over time, so an inflated first NCOER sets an inaccurate baseline the rated NCO and the Army both have to live with.",
+      "AR 623-3, para 1-9d", "NCOER — first-time rater responsibility and rater tendency", TIER_78],
     ["mlc-ncoer-04", CAT_MLC,
       "What obligation does AR 623-3 place on senior raters specifically regarding the TIMELINESS of a completed NCOER, not just its content?",
       "Senior raters (or their designated representative) are required to ensure the completed report reaches Human Resources Command no later than 90 calendar days after the report's THRU date, whether submitted electronically or as a hard-copy original — timeliness is a senior rater responsibility distinct from, and in addition to, assessing the NCO's performance and potential.",
@@ -221,8 +221,8 @@
       "U.S. Army Talent Management Strategy, Force 2025 and Beyond (2016)", "Talent management — the losing-organization tension", TIER_78],
     ["mlc-talent-04", CAT_MLC,
       "What Army system lets Soldiers and gaining units express preference and compete for open assignments, rather than assignments being made purely by needs-of-the-Army algorithm?",
-      "The Enlisted Marketplace / Assignment Interactive Module (AIM), the enlisted talent-marketplace system built into IPPS-A — a practical application of talent-management doctrine that lets a Soldier's own preferences and a gaining unit's stated requirements both factor into an assignment, rather than a Soldier being slotted with no visibility into where they are going or why.",
-      "U.S. Army Talent Management Strategy, Force 2025 and Beyond (2016); IPPS-A / Assignment Interactive Module program materials", "Talent management — the Enlisted Marketplace", TIER_78],
+      "The IPPS-A Enlisted Marketplace — a practical application of talent-management doctrine that lets a Soldier's own preferences and a gaining unit's stated requirements both factor into an assignment, rather than a Soldier being slotted with no visibility into where they are going or why.",
+      "U.S. Army Talent Management Strategy, Force 2025 and Beyond (2016); IPPS-A Enlisted Marketplace program materials", "Talent management — the Enlisted Marketplace", TIER_78],
 
     // ---- Operational level / levels of war (ADP 3-0) -------------------
     ["mlc-oplevel-01", CAT_MC,
@@ -324,7 +324,7 @@
       nodes: {
         n1: { prompt: "One of your three rated SFCs is a genuinely average performer, but every predecessor in your job has rated everyone top-block. How do you approach this first NCOER cycle?", choices: [{ text: "Continue", goto: "n2" }] },
         n2: { prompt: "Choose the response that best serves the rated NCO, the Army's evaluation system, and your own credibility as a rater.", choices: [
-          { text: "Rate honestly based on this SFC's actual performance and potential, and have the counseling conversation now so the rating is not a surprise.", goto: "end-good", score: { Character: 3, Leads: 3 }, feedback: "An honest, well-communicated rating protects the integrity of the system and, done with real counseling, does not have to damage the relationship." },
+          { text: "Rate honestly based on this SFC's actual performance, and have the counseling conversation now so the rating is not a surprise.", goto: "end-good", score: { Character: 3, Leads: 3 }, feedback: "An honest, well-communicated rating protects the integrity of the system and, done with real counseling, does not have to damage the relationship." },
           { text: "Match the established pattern this cycle to avoid standing out, and plan to rate more honestly once you have more time in the position.", goto: "end-match", score: { Character: 0, Leads: 0 }, feedback: "Rater tendency compounds the longer it continues. 'Fixing it later' from an already-inflated baseline is harder, not easier, and this cycle's report is now part of the pattern too." },
           { text: "Rate the SFC honestly without any counseling conversation, since the NCOER speaks for itself.", goto: "end-nocounsel", score: { Character: 2, Leads: 0 }, feedback: "An honest but unexplained rating that breaks from years of inflated reports will read as a surprise attack rather than fair feedback — the accuracy is right, but the execution undermines it." },
           { text: "Ask your own senior rater to handle the rating decision instead, since you are new to the position.", goto: "end-punt", score: { Character: 1, Leads: 0 }, feedback: "The rater's assessment of day-to-day performance is exactly the part of the report the senior rater is not positioned to make — this is a decision the rater has to own." }
@@ -340,7 +340,7 @@
       id: "sc-mlc-mdmp-time-pressure",
       title: "A Resourcing Risk Surfaces Late in Mission Analysis",
       tier: TIER_78, competency: ["Intellect", "Achieves"], estMinutes: 4, difficulty: "Advanced",
-      doctrine: [{ pub: "FM 6-0", para: "Military Decision-Making Process — Mission Analysis", edition: "2022", quoteKind: "paraphrase" }, { pub: "ADP 5-0", para: "The Operations Process — Plan", edition: "2019", quoteKind: "paraphrase" }],
+      doctrine: [{ pub: "FM 5-0", para: "Ch 5, Military Decision-Making Process — Mission Analysis", edition: "2024-11", quoteKind: "paraphrase" }, { pub: "ADP 5-0", para: "The Operations Process — Plan", edition: "2019", quoteKind: "paraphrase" }],
       defaultMode: "cyoa", renderModes: ["text", "course", "cyoa"],
       scene: "Brigade staff, MDMP Mission Analysis — your running estimate for sustainment shows a real shortfall that was not accounted for in the planning guidance, but the wargame is scheduled to start in two hours",
       start: "n1", curriculum: CURRICULUM, pillar: "Leadership & Counseling",

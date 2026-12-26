@@ -30,6 +30,7 @@
  * (G.mosDecks.available(), G.store.boardQuestions()/scenarios()), never
  * typed here, so a future third MOS deck cannot break this suite either.
  */
+import { assembleBank } from "./assemble-bank.mjs";
 import { bootApp, ok, bad, check, finish, waitForRoute, clickWhenStable, until, expectNoConsoleNoise, PERSONAL_PROFILE } from "./testkit.mjs";
 
 const clickCheckbox = (locator) => locator.evaluate((el) => el.click());
@@ -166,6 +167,24 @@ check(!!row68wBoth && !!row92aBoth && row68wBoth !== row92aBoth,
   "each deck's Readiness row reports its own distinct numbers, neither one double-counting or echoing the other",
   () => `68W row: ${JSON.stringify(row68wBoth)}; 92A row: ${JSON.stringify(row92aBoth)}`);
 await both.context.close();
+
+/* ---- (4) facts a Codex review found wrong, read against the regulation (AR 600-8-22 para 8-10, AR 40-68 para 4-3a(2), ATP 4-02.11 paras 3-90 and 3-91) ---- */
+{
+  const bank = assembleBank({}).data;
+  const card = (id) => (bank.board.questions.find((q) => q.id === id) || {}).a || "";
+  const cmb = card("68w-award-01");
+  check(/medical personnel/i.test(cmb) && !/11-series/.test(cmb) && /18D/.test(cmb), "the Combat Medical Badge card says medical personnel, not infantry", cmb);
+  check(/recertif/i.test(card("68w-fund-03")) && !/only U\.S\. service/.test(card("68w-fund-03")), "the NREMT card states the Army rule and claims nothing about other services", card("68w-fund-03"));
+  // Same review, the Master Leader Course pack (AR 623-3 paras 1-9d, 2-5a(2), 2-7b(3); ADP 6-22 ch 9-10; FM 5-0 ch 5).
+  check(/^90 .*120 calendar days/.test(card("mlc-ncoer-01")) && /^60 calendar days, or 90 /.test(card("mlc-ncoer-02")), "the NCOER rater and senior rater periods give the Reserve and Guard numbers too");
+  check(/potential are reserved for the senior rater/.test(card("mlc-ncoer-03")), "the first-time rater card leaves potential to the senior rater");
+  check(/9-17.*9-34/.test(card("mlc-org-01")) && /10-11.*10-30.*10-44/.test(card("mlc-strat-01")), "ADP 6-22 chapter 9 and 10 sections are cited where they are");
+  const mlc = JSON.stringify([bank.board.questions, bank.scenarios.scenarios].map((l) => l.filter((x) => /^(sc-)?mlc-/.test(x.id))));
+  check(!/FM 6-0/.test(mlc) && !/Assignment Interactive|\(AIM\)/.test(mlc), "MLC content cites FM 5-0 for MDMP and names the enlisted marketplace, not the officer one");
+  const text = JSON.stringify(bank.scenarios.scenarios.filter((s) => /^sc-68w-/.test(s.id)));
+  check(!/tourniqueted-and-talking casualty is Immediate/.test(text) && /no signs of shock, so that casualty is Delayed/.test(text), "a controlled tourniquet with no shock is not called Immediate");
+  check(/within your 68W training and authorized scope of practice/.test(text), "the scope-of-practice scenario says the medic is authorized for the intervention");
+}
 
 expectNoConsoleNoise(noise);
 await finish("MOS DECKS - 68W");

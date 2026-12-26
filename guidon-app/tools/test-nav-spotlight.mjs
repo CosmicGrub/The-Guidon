@@ -97,6 +97,11 @@ function watch(page, tag) {
   overriddenRoutes.includes("#/money") && !overriddenRoutes.every((r) => boardRoutes.includes(r))
     ? ok("settings.navSpotlightConcerns overrides profile.readinessConcerns when set")
     : bad("navSpotlightConcerns override did not take effect: " + JSON.stringify(overriddenRoutes));
+  // ... for the action-plan half of the score too, not only the route map.
+  const pureFinance = await page.evaluate(() => window.G.priorities.rank({ readinessConcerns: ["finance"] }));
+  JSON.stringify(overridden) === JSON.stringify(pureFinance)
+    ? ok("...and ranks exactly as if those were the profile's own concerns (top: " + overridden[0].route + ")")
+    : bad("the profile's replaced concerns still score plan items: " + JSON.stringify(overridden.slice(0, 3)) + " vs " + JSON.stringify(pureFinance.slice(0, 3)));
 
   await page.close();
 }
@@ -141,6 +146,35 @@ function watch(page, tag) {
   settingsAfter === false
     ? ok("'Turn off' round-trips to settings.navSpotlight === false")
     : bad("settings.navSpotlight after Turn off: " + settingsAfter);
+
+  // The Settings switch only changes the setting: the sidebar has to follow on its own.
+  await page.evaluate(() => window.G.store.setSetting("navSpotlight", true));
+  await until(page, () => !!document.querySelector(".nav-spotlight-section"));
+  await page.evaluate(() => window.G.store.setSetting("navSpotlight", false));
+  (await until(page, () => !document.querySelector(".nav-spotlight-section"), undefined, { timeout: 2000 }))
+    ? ok("turning the setting off (as the Settings switch does) clears the sidebar's Spotlight section, no reload")
+    : bad("the sidebar kept its Spotlight section after the setting was turned off");
+  // On and straight off again: the first refresh is still reading the profile.
+  await page.evaluate(() => { window.G.store.setSetting("navSpotlight", true); window.G.store.setSetting("navSpotlight", false); });
+  // A refresh that started for "on" ends in the same turn of the loop as its profile read.
+  await page.evaluate(async () => { await window.G.profile.current(); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); });
+  (await page.locator(".nav-spotlight-section").count()) === 0
+    ? ok("switching it on and straight off again ends off")
+    : bad("switching it on and straight off again left the Spotlight section showing");
+
+  // Phone: the same control lives inside the open Sections drawer.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => window.G.store.setSetting("navSpotlight", true));
+  await clickWhenStable(page, ".nav-more-btn");
+  await until(page, () => !!document.querySelector(".nav-drawer .nav-spotlight-off"));
+  await page.evaluate(() => { const b = document.querySelector(".nav-drawer .nav-spotlight-off"); b.focus(); b.click(); });
+  const drawerCleared = await until(page, () => !!document.querySelector(".nav-drawer") && !document.querySelector(".nav-drawer .nav-spotlight-section"), undefined, { timeout: 2000 });
+  drawerCleared
+    ? ok("'Turn off' inside the open Sections drawer clears it there too, without closing the drawer")
+    : bad("the open Sections drawer still shows Spotlight after 'Turn off'");
+  (await page.evaluate(() => !!document.activeElement.closest(".nav-drawer")))
+    ? ok("...and keyboard focus stays inside the drawer")
+    : bad("focus fell out of the drawer after 'Turn off': " + (await page.evaluate(() => document.activeElement.tagName)));
 
   await page.close();
 }
@@ -233,6 +267,21 @@ function watch(page, tag) {
   stillClosedAfterRerender
     ? ok("an explicit collapse of a Spotlight-opened group survives a later re-render (route change) instead of reopening itself")
     : bad("Career & Life reopened on its own after a route change, despite being explicitly closed - the override marker did not stick");
+  const inGroup = await page.evaluate(() => {
+    const h = Array.from(document.querySelectorAll(".nav-group-header")).find((x) => x.textContent.includes("Career & Life"));
+    return h.nextElementSibling.querySelector("a[data-hash]").getAttribute("data-hash");
+  });
+  await waitForRoute(page, inGroup);
+  const isOpenNow = () => careerHeader.evaluate((el) => el.classList.contains("open"));
+  !(await isOpenNow())
+    ? ok("it stays closed even when the route opened (" + inGroup + ") is one of its own")
+    : bad("opening " + inGroup + " reopened the group the Soldier had closed");
+  // Every click on a header flips it, not only the first after a redraw.
+  const flips = [];
+  for (let i = 0; i < 4; i++) { await careerHeader.click(); flips.push(await isOpenNow()); }
+  JSON.stringify(flips) === "[true,false,true,false]"
+    ? ok("clicking the header again and again opens and closes it every time")
+    : bad("four clicks on a closed group's header gave open = " + JSON.stringify(flips));
 
   await page.close();
 }
@@ -284,6 +333,29 @@ function watch(page, tag) {
     bad("#ob-overlay never appeared for a fresh install");
   }
 
+  await page.close();
+}
+
+// ============================================================
+// PART 6 — going back through setup keeps an earlier "no" to Spotlight
+// ============================================================
+for (const was of [false, true]) {
+  const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+  watch(page, "redo-setup");
+  await openAsOwner(page, url, { readinessConcerns: ["board"] });
+  await page.evaluate((v) => window.G.store.setSetting("navSpotlight", v), was);
+  await waitForRoute(page, "#/profile", { ready: "button:has-text('Redo my setup')" });
+  await clickWhenStable(page, "button:has-text('Redo my setup')");
+  for (let i = 0; i < 10; i++) {
+    await until(page, () => !!document.querySelector("#ob-nav-spotlight, #route .ob-mode-card") || [...document.querySelectorAll("#route button")].some((b) => b.textContent.trim() === "Next →"));
+    if (await page.locator("#ob-nav-spotlight").count()) break;
+    const card = page.locator("#route .ob-mode-card", { hasText: "Personal" }).first(), next = page.locator("#route button:has-text('Next →')").first();
+    if (await next.count()) await next.click(); else await card.click();
+  }
+  const box = await page.evaluate(() => { const b = document.getElementById("ob-nav-spotlight"); return b ? b.checked : null; });
+  box === was
+    ? ok("redoing setup with Spotlight " + (was ? "on" : "off") + " offers the box " + (was ? "ticked" : "unticked"))
+    : bad("redoing setup with Spotlight " + (was ? "on" : "off") + ": the box is " + JSON.stringify(box));
   await page.close();
 }
 

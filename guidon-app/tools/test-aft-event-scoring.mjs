@@ -145,6 +145,61 @@ await setInput(MDL_LABEL, 0);
 const failFlagSeen = await until(page, () => !!Array.from(document.querySelectorAll("p.hint")).find((x) => /Automatic test failure/.test(x.textContent || "")));
 check(failFlagSeen, "A 0 on one event correctly shows the automatic-test-failure flag (below 60 on any single event fails regardless of the total)", "automatic-test-failure flag never appeared after zeroing MDL");
 
+/* ---- A failed or unfinished test can not reach the promotion worksheet ---- */
+const SEND = /^Send this aggregate to the PPW$/;
+async function sendState() {
+  return page.evaluate(() => {
+    const b = Array.from(document.querySelectorAll("button")).find((x) => /^Send this aggregate to the PPW$/.test(x.textContent || ""));
+    const all = Array.from(document.querySelectorAll("p.hint")).map((x) => x.textContent || "");
+    return { found: !!b, disabled: !!b && b.disabled, points: all.find((t) => /^Promotion points at this aggregate:/.test(t)) || null,
+      status: all.find((t) => /Automatic test failure|standard met|standard NOT met|No time entered/.test(t)) || null };
+  });
+}
+// 59 plus four strong events: well over 300 in total, and still a failed test.
+await setSelect("Age band", "0");
+await setSelect("Sex (general standard only)", "male");
+await setSelect("Standard", "general");
+await setInput(MDL_LABEL, 300);
+await setInput(HRP_LABEL, 14);
+const failedState = await sendState();
+const failedScores = await eventScores();
+check(parseInt(failedScores.HRP, 10) < 60 && /Automatic test failure/.test(failedState.status || ""),
+  "sanity: 14 HRP reps (17-21 male) is a below-60 event on an otherwise 300+ test", JSON.stringify({ failedScores, failedState }));
+check(failedState.found && failedState.disabled && failedState.points === null,
+  "a test with one event below 60 can not be sent to the PPW and shows no promotion points, whatever the total",
+  "failed test: " + JSON.stringify(failedState));
+await page.evaluate(() => { const b = Array.from(document.querySelectorAll("button")).find((x) => /^Send this aggregate to the PPW$/.test(x.textContent || "")); if (b) b.click(); });
+const afterFailedClick = await page.evaluate(async (k) => { const r = await window.G.db.get("kv", k); return (r && r.v && r.v.aftScore) || null; }, PPW_KEY);
+check(afterFailedClick === null, "clicking it anyway writes nothing to the worksheet", "aftScore after clicking on a failed test: " + afterFailedClick);
+
+// Whole repetitions only: 14.5 typed or pasted is 14 completed reps, never 15.
+const s14 = await page.evaluate(() => [14, 14.5, 14.99, 15].map((r) => window.G.aftScoring.scoreEvent("hrp", 0, "M", r)));
+check(s14[1] === s14[0] && s14[2] === s14[0] && s14[3] === 60 && s14[0] < 60,
+  "a fraction of a rep is never rounded up to the next one (14.5 scores as 14, not as 15)", "HRP 14/14.5/14.99/15 -> " + JSON.stringify(s14));
+await setInput(HRP_LABEL, 14.5);
+const hrpShown = await page.locator('input[aria-label="' + HRP_LABEL + '"]').inputValue();
+check(hrpShown === "14", "the reps field itself settles on the whole number it is scored as", "HRP field after 14.5: " + hrpShown);
+// The mirror rule for "lower is better" events: a fraction of a second over a
+// line has not made that line.
+const lateBy = await page.evaluate(() => { const A = window.G.aftScoring; return [A.scoreEvent("tmr", 0, "M", 1197), A.scoreEvent("tmr", 0, "M", 1197.4)]; });
+check(lateBy[0] === 60 && lateBy[1] < 60, "a time a fraction over the line is not rounded down onto it", JSON.stringify(lateBy));
+
+// A time that was never entered is not a perfect run.
+await setInput(HRP_LABEL, 43);
+await setTime("Sprint-Drag-Carry", 0, 0);
+await setTime("2-Mile Run", 0, 0);
+const blankScores = await eventScores();
+const blankState = await sendState();
+check(!/^100/.test(blankScores.SDC) && !/^100/.test(blankScores["2MR"]),
+  "SDC and 2MR left at 0:00 earn no points (0:00 is 'not entered', not the fastest time)", JSON.stringify(blankScores));
+check(/No time entered/.test(blankState.status || "") && /SDC/.test(blankState.status || "") && /2MR/.test(blankState.status || "") && blankState.disabled,
+  "the screen says which times are missing and holds the send until they are in", JSON.stringify(blankState));
+const zeroTable = await page.evaluate(() => { const A = window.G.aftScoring; const out = [];
+  A.EVENT_ORDER.forEach((k) => ["M", "F"].forEach((c) => A.AGE_BANDS.forEach((_, i) => { [0, -5, NaN, undefined].forEach((r) => { if (A.scoreEvent(k, i, c, r) >= 60) out.push(k + c + i + ":" + r); }); }))); return out; });
+check(zeroTable.length === 0, "no event, column or age band gives a passing score for an empty entry", "passing score for nothing: " + zeroTable.slice(0, 8).join(", "));
+const allBlank = await page.evaluate(() => window.G.aftScoring.scoreAll({ mdl: 300, hrp: 43, plk: 150 }, 20, "male", "general"));
+check(allBlank.passed === false && JSON.stringify(allBlank.notEntered) === '["sdc","tmr"]', "scoreAll() reports the two missing times and does not pass the test", JSON.stringify(allBlank));
+
 /* ---- Persistence: leave #/fitness entirely, come back, inputs survive ---- */
 await setSelect("Age band", "0");
 await setSelect("Sex (general standard only)", "male");
@@ -172,7 +227,8 @@ await setTime("Plank", 2, 30);
 await setTime("2-Mile Run", 18, 0);
 await checkAggregate(404, "Pre-send");
 
-await clickWhenStable(page, page.locator("button", { hasText: /^Send this aggregate to the PPW$/ }));
+check((await sendState()).disabled === false, "a complete, passing test can be sent", "send is disabled on a passing 404: " + JSON.stringify(await sendState()));
+await clickWhenStable(page, page.locator("button", { hasText: SEND }));
 // waitForRoute() throws its own descriptive error if the hash never becomes
 // #/board within budget - reaching the next line already proves the
 // "Send this aggregate to the PPW" button did navigate there.

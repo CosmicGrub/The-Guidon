@@ -107,6 +107,21 @@ const dictNavOk = await clickHitAndCheckHash(0, "#/dictionary");
 dictNavOk
   ? ok("clicking a dictionary search hit navigates to #/dictionary")
   : bad("clicking a dictionary search hit did not navigate to #/dictionary (got " + (await page.evaluate(() => location.hash)) + ")");
+// The Dictionary must open ON the term that was clicked, not on its default
+// (the alphabetically first term), and the hand-off must not replay later.
+const termShown = await until(page, () => (document.querySelector(".dict-detail-acronym") || {}).textContent === "NCOER", undefined, { timeout: 3000 });
+termShown
+  ? ok("clicking the NCOER hit opens the Dictionary on NCOER itself")
+  : bad("the Dictionary opened on another term: " + JSON.stringify(await page.evaluate(() => (document.querySelector(".dict-detail-acronym") || {}).textContent || null)));
+await waitForRoute(page, "#/home");
+await waitForRoute(page, "#/dictionary", { ready: ".dict-detail-acronym" });
+const laterVisit = await page.evaluate(() => ({
+  term: document.querySelector(".dict-detail-acronym").textContent,
+  box: document.querySelector('input[aria-label="Search dictionary"]').value,
+}));
+laterVisit.term !== "NCOER" && laterVisit.box === ""
+  ? ok("an ordinary later visit to the Dictionary starts fresh (the hand-off is used once)")
+  : bad("the search hand-off was replayed on a later visit: " + JSON.stringify(laterVisit));
 
 /* ============ 2. Relevance ranking ============ */
 // "mos" (against the real seed) matches 10 dictionary terms: exactly ONE
@@ -350,8 +365,7 @@ formsNavOk
   ? ok("clicking the Forms search hit navigates to #/forms")
   : bad("clicking the Forms search hit did not navigate to #/forms (got " + (await page.evaluate(() => location.hash)) + ")");
 // openForm()'s own heading is `f.form + "  —  " + f.title` inside
-// .forms-view .section-title (src/index.html) - a plain div, not an h2 -
-// so its text proves this landed DIRECTLY on DA Form 4856's own detail
+// .forms-view .section-title (src/index.html), so its text proves this landed DIRECTLY on DA Form 4856's own detail
 // view (the Global Search -> forms.js G.nav.seed("forms", ...) deep link),
 // not just the bare #/forms catalog a plain hash match alone would allow.
 const formsLanded = await until(page, () => {
@@ -361,6 +375,57 @@ const formsLanded = await until(page, () => {
 formsLanded
   ? ok('landed DIRECTLY on DA Form 4856\'s own detail view, not the bare catalog - the Global Search -> forms.js deep link works')
   : bad("did not land on DA Form 4856's own detail view - heading was: " + JSON.stringify(await page.evaluate(() => (document.querySelector(".forms-view .section-title") || {}).textContent || null)));
+
+// The router moves focus to the first h1/h2 of the new screen. Opened straight
+// from Search, the form's own title has to be that heading, or focus is lost
+// with the removed result card and a screen reader hears nothing.
+const formFocus = await until(page, () => {
+  const a = document.activeElement;
+  return !!a && a.tagName === "H2" && !!a.closest(".forms-view") && /DA Form 4856/.test(a.textContent || "");
+}, undefined, { timeout: 3000 });
+formFocus
+  ? ok("focus lands on the form's own <h2> title after opening it from Search")
+  : bad("focus did not land on the form's heading: " + JSON.stringify(await page.evaluate(() => { const a = document.activeElement; return a && { tag: a.tagName, cls: a.className, text: (a.textContent || "").slice(0, 60) }; })));
+
+// Every form is found by the category name the Forms catalog shows, not only by
+// the internal id ("Personnel & Readiness", stored as "personnel"). Expected
+// lists come from the loaded bank.
+await openSearch();
+const formCats = await page.evaluate(() => {
+  const f = G.store.forms();
+  return f.categories.map((c) => ({ title: c.title, n: f.forms.filter((x) => x.category === c.id).length })).filter((c) => c.n);
+});
+const catMisses = [];
+for (const c of formCats) {
+  const snap = await searchAndFilter(c.title, "Forms");
+  const inCat = snap.subs.filter((s) => s === "Forms: " + c.title).length;
+  if (inCat !== c.n) catMisses.push(c.title + ": " + inCat + " of " + c.n);
+}
+formCats.length >= 5 && catMisses.length === 0
+  ? ok(`all ${formCats.length} form category names shown in the catalog find every form in them`)
+  : bad("form category names that do not find their forms (" + formCats.length + " checked): " + catMisses.join("; "));
+
+// A citation printed on a hit is searchable: for each type that shows one, the
+// publications the bank's own records cite must find every record citing them.
+const citeCases = await page.evaluate(() => {
+  const cite = G.util.citeText, S = G.store;
+  const doc = S.doctrine();
+  const sets = [
+    ["Counseling", S.counsel().skills.map((r) => ({ t: r.name, c: cite(r.source) })), ["ADP 6-22", "ATP 6-22.1"]],
+    ["Health & Resilience", S.resilience().skills.map((r) => ({ t: r.name, c: cite(r.source) })), ["FM 7-22", "Penn Resiliency"]],
+    ["Doctrine", (Array.isArray(doc) ? doc : []).map((r) => ({ t: r.title, c: (r.source || []).map((x) => x.pub).join(", ") })), ["AR 623-3", "AR 600-20"]],
+  ];
+  const out = [];
+  sets.forEach(([chip, rows, qs]) => qs.forEach((q) => out.push({ chip, q, want: rows.filter((r) => r.c.toLowerCase().includes(q.toLowerCase())).map((r) => r.t) })));
+  return out;
+});
+for (const c of citeCases) {
+  const snap = await searchAndFilter(c.q, c.chip);
+  const missing = c.want.filter((t) => !snap.titles.includes(t));
+  c.want.length > 0 && missing.length === 0
+    ? ok(`"${c.q}" finds every ${c.chip} record that cites it (${c.want.length})`)
+    : bad(`"${c.q}" misses ${missing.length} of ${c.want.length} ${c.chip} records that cite it: ${JSON.stringify(missing.slice(0, 4))}`);
+}
 
 /* ============ 5. Counsel / Develop / Health hit types ============ */
 // Each checked by filtering to its own type chip (robust to the query

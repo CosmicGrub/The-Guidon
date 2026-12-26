@@ -62,7 +62,7 @@ const FakeDate = class extends Date {
   constructor(...a) { if (a.length) super(...a); else super(clock); }
   static now() { return clock; }
 };
-const api = new Function("Date", "DAY", extractScheduler() + "\nreturn { schedule, isEarlyReview, earlyReviewCue, EARLY_REVIEW_FIFTHS };")(FakeDate, DAY);
+const api = new Function("Date", "DAY", extractScheduler() + "\nreturn { schedule, isEarlyReview, earlyReviewCue, EARLY_REVIEW_FIFTHS, capAtBoard };")(FakeDate, DAY);
 
 /* A literal copy of the scheduler as it was BEFORE the guard - the reference every
    on-schedule review must still match exactly. */
@@ -222,6 +222,26 @@ function mulberry32(seed) {
   is(!/interval|ease|reps|SRS|schedul|algorithm/i.test(cue(3 * DAY)), "and uses no builder words", cue(3 * DAY));
 }
 
+/* 1b. the board-date cap: a Know It / Down Cold never schedules a card past the day before the board */
+{
+  const local = (iso) => new Date(iso + "T00:00:00").getTime();
+  const at = local("2026-12-22") + 15 * 3600 * 1000; // 22 Dec, 15:00 local
+  const row = (interval) => ({ reps: 3, ease: 2.5, interval, due: at + interval * DAY, misses: 0, lastGrade: 3 });
+  const a = api.capAtBoard(row(21), "2026-12-30", at);
+  is(a.interval === 6 && a.due === at + 6 * DAY, "board 30 Dec, graded 22 Dec 15:00: a 21-day interval is cut to 6 days, due 28 Dec 15:00, before the 29th ends", JSON.stringify(a));
+  is(a.due - a.interval * DAY === at, "...and due - interval * DAY is still the review time (isEarlyReview's invariant)", JSON.stringify(a));
+  const b = api.capAtBoard(row(4), "2026-12-30", at);
+  is(b.interval === 4 && b.due === at + 4 * DAY, "an interval already inside the window is left alone", JSON.stringify(b));
+  const c = api.capAtBoard(row(9), "2026-12-23", at);
+  is(c.interval === 9, "a board tomorrow caps nothing (no day before it is left to review in)", JSON.stringify(c));
+  const d = api.capAtBoard(row(9), "2026-12-01", at);
+  is(d.interval === 9, "a board date in the past caps nothing", JSON.stringify(d));
+  const e = api.capAtBoard(row(9), "", at);
+  is(e.interval === 9, "no board date caps nothing", JSON.stringify(e));
+  const f = api.capAtBoard(row(9), "30/12/2026", at);
+  is(f.interval === 9, "a malformed board date caps nothing", JSON.stringify(f));
+}
+
 /* =====================================================================
    2. the public entry point, on seeded rows (both directions)
    ===================================================================== */
@@ -313,7 +333,15 @@ const seenCount = () => page.evaluate(() => {
   const m = s && /recalled (\d+)\/(\d+)/.exec(s.textContent);
   return m ? +m[2] : -1;
 });
+/* The end-of-pass panel stands between passes: step past it the way a Soldier would. */
+async function pastPassPanel() {
+  if (await page.evaluate(() => !!document.querySelector(".pass-done"))) {
+    await page.click(".pass-next");
+    if (!(await until(page, () => !!document.querySelector(".qz-card"), null))) throw new Error("Start next pass did not bring a card back");
+  }
+}
 async function gradeCard(level) {
+  await pastPassPanel();
   const before = await seenCount();
   await page.focus(".qz-wrap");
   await page.keyboard.press("Space");
@@ -355,6 +383,10 @@ if (smallCat) {
   await clearToast();
   for (let i = 0; i < n; i++) await gradeCard(3);
   const pass1 = await writtenSince(m0);
+  const panel = await page.evaluate(() => { const p = document.querySelector(".pass-done"); return p ? { text: p.textContent, focus: document.activeElement && document.activeElement.classList.contains("pass-next") } : null; });
+  is(!!panel && /Pass complete/.test(panel.text) && new RegExp(n + " / " + n).test(panel.text), "after the last card of the deck the end-of-pass panel says the pass is complete, " + n + " / " + n + " recalled", JSON.stringify(panel));
+  is(!!panel && panel.focus, "...and keyboard focus is on Start next pass", JSON.stringify(panel));
+  is(!!panel && /Nothing else is due until/.test(panel.text), "...and says when the next card comes due", JSON.stringify(panel));
   is(pass1.length === n, "pass one graded each of the " + n + " cards once", JSON.stringify(pass1));
   is(!CUE.test(await toastNow()), "first pass: grading a card for the first time shows no 'too soon' sentence", await toastNow());
   const afterOne = await rowsOf(pass1);

@@ -95,6 +95,40 @@ check(api.counts && JSON.stringify(api.counts) === JSON.stringify(wantCounts) &&
   `subscriber counts ${JSON.stringify(api.counts)}, but the manifest's "hooks" declare ${JSON.stringify(wantCounts)}`);
 check(api.wrapped.every((w) => w === false), "G.board.render, G.drills.render and G.views.prt are core's own functions - no module has replaced them with a wrapper", "still wrapped (board, drills, prt): " + JSON.stringify(api.wrapped));
 
+/* ---- the focus poll itself: it must SEE a lost focus, not paper over it ---- */
+// Runs in the page, once per animation frame. Each call first looks at whether
+// the button STILL has the focus an earlier call gave it, and only asks for
+// focus when it does not (which starts the count again). Calling focus() before
+// looking, as this once did, put back any focus lost between two frames and
+// counted that frame as held.
+const heldFocus = ([t, l]) => {
+  const b = Array.from(document.querySelectorAll("#route [data-roadmap-launch='" + t + "'] .btn-row button")).filter((x) => x.textContent === l)[0];
+  const st = window.__extFocus || (window.__extFocus = { el: null, frames: 0 });
+  if (b && st.el === b && document.activeElement === b) return ++st.frames >= 12;
+  st.el = b || null; st.frames = 0;
+  if (b) b.focus();
+  return false;
+};
+{
+  const P = PANELS[0];
+  await go(P.hash, P.heading);
+  await page.waitForSelector(`#route [data-roadmap-launch='${P.title}'] .btn-row button`);
+  // Planted: something takes focus away between every two looks, the way a late route() focuses its heading.
+  const seen = await page.evaluate(([src, args]) => {
+    const look = (0, eval)("(" + src + ")");
+    const h = document.querySelector("#route h2");
+    h.setAttribute("tabindex", "-1");
+    window.__extFocus = null;
+    let stolen = false, kept = 0;
+    for (let i = 0; i < 40; i++) { if (look(args)) stolen = true; h.focus(); }
+    window.__extFocus = null;
+    for (let i = 1; i <= 40 && !kept; i++) if (look(args)) kept = i;
+    window.__extFocus = null;
+    return { stolen, kept };
+  }, [heldFocus.toString(), [P.title, P.buttons[0][0]]]);
+  check(!seen.stolen && seen.kept === 13, "the focus poll never reports a button as focused while something keeps taking its focus away, and does after 12 undisturbed looks", "the focus poll: " + JSON.stringify(seen));
+}
+
 /* ---- each panel: once, last, same words, buttons work ---- */
 for (const P of PANELS) {
   await go(P.hash, P.heading);
@@ -125,16 +159,8 @@ for (const P of PANELS) {
     // Enter: the button had taken focus and then lost it, or was replaced by a
     // late re-render between the poll and the keypress. So the button must
     // keep focus, and be the same element, for 12 animation frames in a row
-    // before this counts as focused.
-    await page.waitForFunction(([t, l]) => {
-      const b = Array.from(document.querySelectorAll("#route [data-roadmap-launch='" + t + "'] .btn-row button")).filter((x) => x.textContent === l)[0];
-      const st = window.__extFocus || (window.__extFocus = { el: null, frames: 0 });
-      if (!b) { st.el = null; st.frames = 0; return false; }
-      if (st.el !== b) { st.el = b; st.frames = 0; }
-      b.focus();
-      if (document.activeElement === b) st.frames++; else st.frames = 0;
-      return st.frames >= 12;
-    }, [P.title, label], { timeout: 30000 }).catch(() => {});
+    // before this counts as focused (heldFocus, above).
+    await page.waitForFunction(heldFocus, [P.title, label], { timeout: 30000 }).catch(() => {});
     await page.evaluate(() => { window.__extFocus = null; });
     const focused = await page.evaluate(() => ((document.activeElement && document.activeElement.textContent) || "").trim().slice(0, 60));
     await page.keyboard.press("Enter");

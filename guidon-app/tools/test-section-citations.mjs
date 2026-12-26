@@ -199,6 +199,8 @@ try {
     ["a punctuation key is not a string", (d) => { firstWith(d.idp.planner7906, hasSrc).source[0].sepAfter = 5; }, /sepAfter is not a string/],
     ["a ninth form names its citation `ref` (which no screen shows)", (d) => { firstWith(d.forms.forms, hasSrc).ref = "AR 623-3"; }, /other than the 8 known ones/],
     ["a scenario cites doctrine in the old {ref, para, asOf} shape", (d) => { firstWith(d.scenarios.scenarios, (sc) => Array.isArray(sc.doctrine) && sc.doctrine.length && typeof sc.doctrine[0] === "object").doctrine = [{ ref: "ADP 6-22", para: "", asOf: "2019-07" }]; }, /old \{ref, para, asOf\} shape/],
+    ["a scenario's doctrine is one bare citation object, not an array", (d) => { const sc = firstWith(d.scenarios.scenarios, (x) => Array.isArray(x.doctrine) && x.doctrine.length && typeof x.doctrine[0] === "object"); sc.doctrine = sc.doctrine[0]; }, /doctrine is not an array/],
+    ["a scenario's doctrine is one bare string", (d) => { firstWith(d.scenarios.scenarios, (x) => Array.isArray(x.doctrine) && x.doctrine.length).doctrine = "ADP 6-22"; }, /doctrine is not an array/],
     ["a doctrine entry gets a top-level `ref` back", (d) => { d.doctrine.entries[0].ref = "AR 600-20"; }, /top-level "ref"/],
   ];
   for (const [what, mutate, expectMsg] of PLANTS) {

@@ -225,7 +225,9 @@ for (const w of [412, 360]) {
     const long = Array.from({ length: 60 }, (_, i) => "Line " + (i + 1) + " of a long warning.").join("\n");
     G.modal.confirm(long, { title: "Delete everything?", okText: "Delete", danger: true }).then((v) => { window.__c1 = v; });
   });
-  await until(page, () => { const b = document.querySelector(".gm-dialog-body"); return !!b && b.tabIndex === 0; });
+  // The dialog puts focus on its OK button 40 ms after it opens. Wait for that too: on a slow
+  // machine it could land after the focus() below, and the Enter then rightly pressed Delete.
+  await until(page, () => { const b = document.querySelector(".gm-dialog-body"); return !!b && b.tabIndex === 0 && document.activeElement === document.querySelector(".gm-dialog .btn-row .btn:last-child"); });
   const res = await page.evaluate(() => {
     const body = document.querySelector(".gm-dialog-body");
     body.focus();

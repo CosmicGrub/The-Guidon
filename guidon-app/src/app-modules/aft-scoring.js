@@ -224,14 +224,27 @@ window.G = window.G || {};
   // and its bottom row (in the 0-60 anchor set) is 0, so a raw value
   // beyond either end naturally resolves to 100 or 0 without a separate
   // clamp step.
+  //
+  // An empty entry earns nothing. For the two "lower is better" times a 0 is
+  // "not entered", never the fastest possible run, so isEntered() is checked
+  // before the table is read. A part of a rep, a pound or a second is never
+  // rounded in the Soldier's favor: 14.5 push-ups are 14 completed push-ups,
+  // and a run a fraction over a line has not made that line.
+  function isEntered(eventKey, raw) {
+    var r = +raw;
+    if (!isFinite(r)) return false;
+    var ev = EVENTS[eventKey];
+    return ev && ev.better === "lower" ? r > 0 : r >= 0;
+  }
   function scoreEvent(eventKey, bandIndex, column, raw) {
     var ev = EVENTS[eventKey];
     if (!ev) return 0;
     var col = TABLES[eventKey] && TABLES[eventKey][column];
     var rows = col && col[bandIndex];
     if (!rows || !rows.length) return 0;
-    var r = Math.round(+raw || 0);
+    if (!isEntered(eventKey, raw)) return 0;
     var higherBetter = ev.better === "higher";
+    var r = higherBetter ? Math.floor(+raw) : Math.ceil(+raw);
     for (var i = 0; i < rows.length; i++) {
       var pts = rows[i][0], thr = rows[i][1];
       if (higherBetter ? r >= thr : r <= thr) return pts;
@@ -240,21 +253,23 @@ window.G = window.G || {};
   }
 
   // scoreAll: runs all 5 events at once and returns { scores:{mdl,hrp,...},
-  // aggregate, passed:bool (every event >= 60), belowSixty:[event keys] }.
+  // aggregate, passed:bool (every event >= 60), belowSixty:[event keys],
+  // notEntered:[event keys whose time was never filled in] }.
   // raws is a plain object keyed by event, in each event's native unit
   // (time events already converted to total seconds by the caller via
   // clockToSec, matching how fitness.js's own two mm:ss inputs combine).
   function scoreAll(raws, age, sex, standard) {
     var bandIndex = ageToBand(age);
     var column = columnFor(sex, standard);
-    var scores = {}, aggregate = 0, belowSixty = [];
+    var scores = {}, aggregate = 0, belowSixty = [], notEntered = [];
     EVENT_ORDER.forEach(function (k) {
+      if (!isEntered(k, (raws && raws[k]) || 0)) notEntered.push(k);
       var pts = scoreEvent(k, bandIndex, column, (raws && raws[k]) || 0);
       scores[k] = pts;
       aggregate += pts;
       if (pts < 60) belowSixty.push(k);
     });
-    return { scores: scores, aggregate: aggregate, bandIndex: bandIndex, column: column, passed: belowSixty.length === 0, belowSixty: belowSixty };
+    return { scores: scores, aggregate: aggregate, bandIndex: bandIndex, column: column, passed: belowSixty.length === 0, belowSixty: belowSixty, notEntered: notEntered };
   }
 
   // clockToSec / secToClock: the two mm:ss <-> seconds helpers every
@@ -279,6 +294,7 @@ window.G = window.G || {};
     EVENT_ORDER: EVENT_ORDER,
     ageToBand: ageToBand,
     columnFor: columnFor,
+    isEntered: isEntered,
     scoreEvent: scoreEvent,
     scoreAll: scoreAll,
     clockToSec: clockToSec,

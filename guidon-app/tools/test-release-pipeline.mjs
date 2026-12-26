@@ -455,6 +455,36 @@ try {
     const resolve = stepsOf(jobBlock(text, "resolve")).find((s) => /release-gate\.mjs/.test(s.run || ""));
     check(!!resolve && /--sha "\$\(git rev-parse "\$\{TAG\}\^\{commit\}"\)"/.test(resolve.run), `${name} refuses to build installers from a tag whose commit CI did not pass`);
   }
+  // Which release a run works on. The version comes from package.json, so a
+  // tag pushed on a commit whose bump was missed used to resolve to the OLDER
+  // release and overwrite its files (--clobber). The real step, run in a real
+  // repository whose package.json says 1.2.3 and which carries both tags.
+  if (BASH) {
+    const repo = path.join(scratch, "resolve-repo");
+    mkdirSync(path.join(repo, "guidon-app", "src"), { recursive: true });
+    mkdirSync(path.join(repo, "guidon-app", "tools"), { recursive: true });
+    writeFileSync(path.join(repo, "guidon-app", "package.json"), '{ "version": "1.2.3" }\n');
+    writeFileSync(path.join(repo, "guidon-app", "tools", "release-gate.mjs"), "process.exit(0);\n");
+    const git = (...args) => spawnSync("git", ["-C", repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...args], { encoding: "utf-8" });
+    git("init", "-q"); git("add", "-A"); git("commit", "-q", "-m", "x"); git("tag", "v1.2.3"); git("tag", "v1.2.4");
+    for (const [name, text] of [["release-assets.yml", assets], ["release-apple.yml", apple]]) {
+      const step = stepsOf(jobBlock(text, "resolve")).find((s) => /release-gate\.mjs/.test(s.run || ""));
+      const go = (label, env, trigger) => {
+        writeFileSync(path.join(repo, "guidon-app", "src", ".release-trigger"), (trigger || "v1.0.0") + "\n");
+        return runStep((step && step.run) || "exit 99", { box: sandbox("resolve-" + name + "-" + label), cwd: repo, env: { TAG_INPUT: "", FINALIZE_ONLY: "", ...env } });
+      };
+      let r = go("tag-ok", { GITHUB_EVENT_NAME: "push", GITHUB_REF_TYPE: "tag", GITHUB_REF_NAME: "v1.2.3" });
+      check(r.status === 0 && /^tag=v1\.2\.3$/m.test(r.output), `${name}: a pushed tag that matches package.json resolves to that release`, `${name}: matching tag: exit ${r.status} ${r.stdout}${r.stderr}`);
+      r = go("tag-mismatch", { GITHUB_EVENT_NAME: "push", GITHUB_REF_TYPE: "tag", GITHUB_REF_NAME: "v1.2.4" });
+      check(r.status === 1 && !/^tag=/m.test(r.output) && /v1\.2\.4/.test(r.stdout), `${name}: a pushed tag that package.json does not match is refused, instead of overwriting the older release's files`, `${name}: tag v1.2.4 on a 1.2.3 tree: exit ${r.status}, output ${JSON.stringify(r.output)}`);
+      r = go("dispatch", { GITHUB_EVENT_NAME: "workflow_dispatch", GITHUB_REF_TYPE: "branch", GITHUB_REF_NAME: "main" });
+      check(r.status === 0 && /^tag=v1\.2\.3$/m.test(r.output), `${name}: a manual run from main (the runbook's path) still resolves, whatever an old .release-trigger says`, `${name}: dispatch: exit ${r.status} ${r.stdout}${r.stderr}`);
+      r = go("trigger-ok", { GITHUB_EVENT_NAME: "push", GITHUB_REF_TYPE: "branch", GITHUB_REF_NAME: "main" }, "v1.2.3");
+      check(r.status === 0, `${name}: a .release-trigger push naming package.json's version resolves`, `${name}: trigger push: exit ${r.status} ${r.stdout}${r.stderr}`);
+      r = go("trigger-stale", { GITHUB_EVENT_NAME: "push", GITHUB_REF_TYPE: "branch", GITHUB_REF_NAME: "main" }, "v1.2.2");
+      check(r.status === 1 && !/^tag=/m.test(r.output), `${name}: a .release-trigger push naming another version is refused`, `${name}: stale trigger: exit ${r.status}, output ${JSON.stringify(r.output)}`);
+    }
+  }
 
   const onBlock = (pages.match(/\non:\n([\s\S]*?)\n(?=[a-z]+:\n)/) || ["", ""])[1].split("\n").filter((l) => !/^\s*#/.test(l)).join("\n");
   check(!/^\s+push:/m.test(onBlock), "pages.yml no longer deploys on every push", "pages.yml still deploys on push, whatever CI says");
@@ -854,6 +884,8 @@ try {
       "ci.yml runs no bare `playwright install --with-deps` or `apt-get install`: both browser-install steps and the font step go through tools/ci-browser-setup.sh", "ci.yml still has an unbounded apt step or does not call tools/ci-browser-setup.sh (calls: " + JSON.stringify(setupCalls) + ")");
     check(setupScript.length > 0 && /\bfor attempt in 1 2 3\b/.test(setupScript) && (setupScript.match(/\btimeout --kill-after=\d+ \d+\b/g) || []).length >= 3 && /Acquire::http::Timeout/.test(setupScript) && /DPkg::Lock::Timeout/.test(setupScript) && /exit 1/.test(setupScript),
       "the setup script bounds every apt call with `timeout`, retries the browser libraries three times, tells apt to drop a stalled connection and to wait for its lock, and fails with a message when all attempts fail", "tools/ci-browser-setup.sh lost its retry/timeout structure");
+    check(/\n\s+clear_stuck_apt\n\s+sleep \d+\n\s+done\n/.test(setupScript) && /pkill -KILL -x apt-get/.test(setupScript) && /dpkg --configure -a/.test(setupScript),
+      "a failed attempt's leftover apt-get is ended before the next try, so the retries do not wait behind its dpkg lock", "the setup script retries without ending a leftover apt-get: attempts 2 and 3 can only wait for the first one's lock");
     const setupSyntax = spawnSync("bash", ["-n", "tools/ci-browser-setup.sh"], { encoding: "utf-8" });
     check(setupSyntax.status === 0 || setupSyntax.error, "the setup script parses as bash" + (setupSyntax.error ? " (bash is not available here, so not checked)" : ""), "bash -n tools/ci-browser-setup.sh failed: " + setupSyntax.stderr);
     const setupUsage = spawnSync("bash", ["tools/ci-browser-setup.sh", "nonsense"], { encoding: "utf-8" });

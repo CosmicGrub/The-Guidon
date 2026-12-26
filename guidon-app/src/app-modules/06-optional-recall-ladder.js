@@ -164,6 +164,10 @@
       return container.__ladderTurn === turn && (typeof opts.isCurrent === "function" ? !!opts.isCurrent() : true);
     };
     var revealed = false;
+    // One save at a time: a second tap that lands before the first is saved
+    // would be worked out from the same old streak and overwrite it, so it is
+    // ignored (nobody recites a text twice in that moment).
+    var saving = false;
 
     function draw(state, focus) {
       if (!current()) return;
@@ -181,6 +185,7 @@
           { type: "button", text: (i + 1) + ". " + lv.label, "aria-pressed": String(on), "data-ladder-step": lv.id });
         b.addEventListener("click", function () {
           if (lv.id === state.level) return;
+          if (saving) return;
           revealed = false;
           commit({ level: lv.id, streak: 0 }, { step: lv.id }, "Step " + (i + 1) + ", " + lv.label + ".");
         });
@@ -240,11 +245,15 @@
     }
 
     function commit(next, focus, message) {
+      if (saving) return;
+      saving = true;
       save(id, next).then(function (clean) {
+        saving = false;
         if (!current()) return;
         draw(clean, focus);
         if (message && util.announce) util.announce(message);
       }, function () {
+        saving = false;
         if (!current()) return;
         // Still let them keep practising; only the saved place is lost.
         draw(next, focus);
@@ -253,6 +262,7 @@
     }
 
     function report(state, success) {
+      if (saving) return;
       var next = nextLevel(state, success);
       var from = indexOf(state.level), to = indexOf(next.level);
       var message;

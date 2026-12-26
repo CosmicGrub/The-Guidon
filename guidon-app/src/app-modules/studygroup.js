@@ -946,7 +946,8 @@
     return null;
   }
   /** deckPlan(label) -> what THIS device plays for a room's deck label:
-      { every, mixed, label, names, missing, pool, fallback }. pool is a filtered COPY of
+      { every, mixed, label, names, missing, noCards, pool, fallback }. noCards is the
+      categories this bank has but not at this Soldier's Focus tier. pool is a filtered COPY of
       this device's bank - the ONE pool-selection path, shared by host()'s
       board deal and every seat's relay round. An empty result falls back to
       the whole bank (a round with no cards is no round), and says so:
@@ -954,7 +955,7 @@
   var planMemo = null;
   function deckPlan(label) {
     var all = bankAll();
-    if (label == null || label === "" || label === "All") return { every: true, names: [], missing: 0, pool: all, fallback: false };
+    if (label == null || label === "" || label === "All") return { every: true, names: [], missing: 0, noCards: [], pool: all, fallback: false };
     /* The room header asks on every redraw (up to ten a second under a
        burst of frames); the answer only changes with the label or with the
        bank the store hands back (a new array whenever the Focus tier
@@ -967,7 +968,10 @@
     var want = Object.create(null);
     names.forEach(function (n) { want[n] = 1; });
     var pool = all.filter(function (q) { return !!q && want[q.category] === 1; });
-    var plan = { every: false, mixed: !!d, label: key, names: names, missing: missing, pool: pool.length ? pool : all, fallback: !pool.length };
+    var dealt = Object.create(null);
+    pool.forEach(function (q) { dealt[q.category] = 1; });
+    var noCards = names.filter(function (n) { return !dealt[n]; });
+    var plan = { every: false, mixed: !!d, label: key, names: names, missing: missing, noCards: noCards, pool: pool.length ? pool : all, fallback: !pool.length };
     planMemo = { key: key, all: all, n: all.length, plan: plan };
     return plan;
   }
@@ -985,8 +989,10 @@
     if (plan.fallback) return plan.missing
       ? "This device's question bank doesn't have this room's categories, so your round will use every category. Update GUIDON on this device to match the host."
       : "None of this room's categories have cards under your Focus tier setting, so your round will use every category.";
-    if (plan.missing) return "This device's question bank doesn't have " + plan.missing + " of this room's categories, so your round leaves " + (plan.missing === 1 ? "it" : "them") + " out. Update GUIDON on this device to get the full deck.";
-    return "";
+    var notes = [];
+    if (plan.missing) notes.push("This device's question bank doesn't have " + plan.missing + " of this room's categories, so your round leaves " + (plan.missing === 1 ? "it" : "them") + " out. Update GUIDON on this device to get the full deck.");
+    if (plan.noCards.length) notes.push("Under your Focus tier setting there are no cards for " + plan.noCards.join(", ") + ", so your round leaves " + (plan.noCards.length === 1 ? "it" : "them") + " out.");
+    return notes.join(" ");
   }
   /* rt.peerInfo: fp -> the display-only build details of a joiner's hello
      ({ build, app }), host side, in memory only, dropped with the room. */

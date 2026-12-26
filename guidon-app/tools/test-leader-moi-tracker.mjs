@@ -351,7 +351,94 @@ check(reattached, "re-attaching a different MOI (back to Plan A) after Detach wo
 const tallyAfterReattach = await until(page, () => /1 of 2 Soldiers briefed/.test((document.getElementById("leader-moi-panel") || {}).textContent || ""));
 check(tallyAfterReattach, "after re-attaching, the coverage tally still reflects the Soldier's earlier-recorded moiBriefed date (1 of 2 briefed)");
 
-/* ---- 9) Zero console noise across the entire run. ---- */
+/* ========================================================================
+   9) A briefed date belongs to the MOI it was recorded for: attach a different
+      one and it is history, not coverage.
+   ======================================================================== */
+const pickFamily = async (name) => {
+  await clickWhenStable(page, page.locator("#leader-moi-panel button", { hasText: "Replace shared MOI" }));
+  await until(page, () => !!document.querySelector("#leader-moi-panel .card-results-grid"));
+  await clickWhenStable(page, page.locator("#leader-moi-panel .card-results-grid button", { hasText: name }));
+  await until(page, (n) => /Squad MOI coverage/.test(document.getElementById("leader-moi-panel").textContent) && document.getElementById("leader-moi-panel").textContent.includes(n), name);
+};
+const panelRow = (i) => page.evaluate((n) => {
+  const row = document.querySelector('[data-moi-row-idx="' + n + '"]');
+  return row && { who: row.querySelector(".k").textContent, value: row.querySelector("input").value, hint: row.querySelector(".hint").textContent, tally: document.querySelector("#leader-moi-panel p.hint").textContent };
+}, i);
+await pickFamily("Plan B Test MOI");
+const onPlanB = await panelRow(0);
+check(/^0 of 2/.test(onPlanB.tally) && onPlanB.value === "" && /Not yet briefed/.test(onPlanB.hint) && onPlanB.hint.includes(BRIEFED_DATE),
+  "a Soldier briefed on Plan A is NOT counted as briefed on Plan B; the earlier date is still shown as history", () => JSON.stringify(onPlanB));
+
+/* ========================================================================
+   10) Reminders follow the Soldier, not the row number, and end when the
+       briefing is recorded.
+   ======================================================================== */
+const moiReminders = () => page.evaluate(async () => (await window.G.reminders.load()).filter((r) => /^leader-moi:/.test(r.source || "")).map((r) => r.source + " " + r.label));
+const remindRow = async (i) => {
+  await page.evaluate((n) => { [...document.querySelectorAll('[data-moi-row-idx="' + n + '"] button')].find((b) => /^Remind me$/.test(b.textContent.trim())).click(); }, i);
+  await untilAsync(page, async (n) => (await window.G.reminders.load()).some((r) => r.source === "leader-moi:" + n), i);
+};
+const setBriefed = (i, v) => page.evaluate(({ n, val }) => {
+  const inp = document.querySelector('[data-moi-row-idx="' + n + '"] input'); inp.value = val; inp.dispatchEvent(new Event("change", { bubbles: true }));
+}, { n: i, val: v });
+await remindRow(0);
+await remindRow(1);
+await page.evaluate(() => { window.__cancelled = []; const real = window.G.notify.cancelForReminder; window.G.notify.cancelForReminder = (id) => { window.__cancelled.push(id); return real.call(window.G.notify, id); }; });
+await clickWhenStable(page, page.getByRole("button", { name: "Remove roster entry 1" }));
+await until(page, () => !!document.querySelector(".gm-back"));
+await clickWhenStable(page, page.locator(".gm-back button", { hasText: "Remove" }));
+await until(page, () => document.querySelectorAll("[data-moi-row-idx]").length === 1);
+const afterRemove = await moiReminders();
+check(afterRemove.length === 1 && afterRemove[0].startsWith("leader-moi:0 ") && /B\.B\./.test(afterRemove[0]),
+  "removing the first Soldier drops that Soldier's reminder and moves the next one's to the row they are now in", () => JSON.stringify(afterRemove));
+
+await setBriefed(0, "2026-12-01");
+const doneCleared = await untilAsync(page, async () => !(await window.G.reminders.load()).some((r) => /^leader-moi:/.test(r.source || "")));
+check(doneCleared, "recording the briefing removes the reminder to brief that Soldier", "the reminder is still there");
+const cancelled = await page.evaluate(() => window.__cancelled.length);
+check(cancelled >= 2, "...and both dropped reminders had their scheduled notification cancelled", () => cancelled + " cancelled");
+
+/* ---- 11) The panel's name follows the roster's own rank/name boxes. ---- */
+await page.evaluate(() => {
+  const set = (sel, val) => { const i = document.querySelector(sel); i.value = val; i.dispatchEvent(new Event("change", { bubbles: true })); };
+  set('input[aria-label="Rank for roster entry 1"]', "SSG"); set('input[aria-label^="Initials or roster number"]', "C.C.");
+});
+const renamed = await panelRow(0);
+check(renamed.who === "SSG C.C.", "editing a Soldier's rank and initials updates their name in the MOI panel", () => renamed.who);
+
+/* ---- 12) Clearing the roster leaves no reminder naming anyone to brief. ---- */
+await setBriefed(0, "");
+await until(page, () => [...document.querySelectorAll('[data-moi-row-idx="0"] button')].some((b) => /^Remind me$/.test(b.textContent.trim()) && b.style.display !== "none" && !b.disabled));
+await remindRow(0);
+await clickWhenStable(page, page.getByRole("button", { name: "Clear roster" }));
+await until(page, () => !!document.querySelector(".gm-back"));
+await clickWhenStable(page, page.locator(".gm-back button", { hasText: "Delete all" }));
+const clearedAll = await untilAsync(page, async () => !(await window.G.reminders.load()).some((r) => /^leader-moi:/.test(r.source || "")));
+check(clearedAll, "clearing the roster clears its MOI briefing reminders");
+
+/* ---- 13) A backup row for the attached MOI holds exactly the five fields. ---- */
+const rowRule = await page.evaluate((k) => {
+  const five = { name: "X", importedAt: 1, dueDate: "", topicCount: 2, savedAt: 3 };
+  const v = (x) => !!window.G.backup.validateKvRow({ k, v: x });
+  return { five: v(five), topics: v(Object.assign({ topics: ["Leadership"] }, five)), citations: v(Object.assign({ citations: {} }, five)) };
+}, await page.evaluate(() => window.G.leader.MOI_KEY));
+check(rowRule.five && !rowRule.topics && !rowRule.citations, "the backup check accepts the five-field row and refuses one carrying topics or citations", () => JSON.stringify(rowRule));
+
+/* ---- 14) A plan saved by an older version is offered here without opening
+   #/moi first. ---- */
+await page.evaluate(async () => {
+  const M = window.G.moiImport;
+  await window.G.db.del("kv", window.G.leader.MOI_KEY);
+  await window.G.db.put("kv", { k: M.PLANS_KEY, v: [] });
+  await window.G.db.setSetting("guidon:moi:legacyMigrated:v1", false);
+  await window.G.db.put("kv", { k: M.KEY, v: { name: "Old Format MOI", importedAt: 1700000000000, topics: ["Leadership"] } });
+});
+await waitForRoute(page, "#/leader", { fresh: true, ready: page.getByRole("button", { name: "+ Add Soldier" }) });
+const legacyOffered = await until(page, () => /Old Format MOI/.test(document.getElementById("leader-moi-panel").textContent));
+check(legacyOffered, "a plan still in the older single-plan storage can be attached from the roster", "the Attach panel never offered it");
+
+/* ---- 15) Zero console noise across the entire run. ---- */
 expectNoConsoleNoise(noise);
 
 await finish("LEADER MOI TRACKER");

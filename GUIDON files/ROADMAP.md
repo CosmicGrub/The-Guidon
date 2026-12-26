@@ -463,7 +463,7 @@ Source: `GUIDON files/AUDIT-2026-09.md` section 6 (the audit of PRs #172-#183 an
 
 **Now (small):**
 - A. Module manifest with named extension points (`{ id, requires, provides, routes, storageKeys, contentPack }`), replacing alphabetical load order and function wrapping; plus a lint that a `typeof G.x.y === "function"` guard names an API some module declares. v1.12.1's integration found a guard that silently skipped a classification-marking refusal because the guarded function had been removed by another branch.
-- B. Backup validators for the new storage keys (`board:sim:v1`, `team:training:v1`, `prt:plan:v1`, `pt:history:v1`, `recall-ladder:*`, `guidon:recite:own:v1`), and one app-wide decision on Guest/Kiosk writes.
+- B. (Shipped: every key below has a validator in `KV_VALIDATORS`.) Backup validators for the new storage keys (`board:sim:v1`, `team:training:v1`, `prt:plan:v1`, `pt:history:v1`, `recall-ladder:*`, `guidon:recite:own:v1`), and one app-wide decision on Guest/Kiosk writes.
 - C. Shared test helpers (`clickWhenStable`, `waitForRoute`) under a lint ratchet on swallowed waits; new-suite scaffold derives counts from the live bank (three suites broke on a literal deck size in one week).
 - D. Generated content floors instead of hand-bumped literals.
 
@@ -507,10 +507,9 @@ audit and the 344px Readiness heatmap overlap (#303, #306).
   (`tools/fixtures/scenario-feedback-match-baseline.json`), plus the
   v1.18.1 content follow-ups (counseling cadence wording, `doc-promotions`
   SGT TIS/TIG, `sgb-l1` quote). Need a subject-matter read.
-- **Contrast leftovers** (v1.18.0): focus rings and input borders under 3:1
-  in many themes, 117 raw accent-colour texts, SVG chart text unmeasured.
-- **Scheduler deferrals** (v1.18.0 item 4): end-of-pass panel, cap
-  intervals at the board date.
+- **Contrast leftovers** (v1.18.0): 117 raw accent-colour texts, SVG chart
+  text unmeasured. (Focus rings and input borders reach 3:1 in all 30 themes
+  since PR #312.)
 - **ESP32 deck picker** never tried on the physical handheld.
 
 ## 3j. iPhone (2026-12-23): what is done, what only the phone can prove, what a native app needs
