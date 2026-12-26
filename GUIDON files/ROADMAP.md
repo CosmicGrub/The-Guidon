@@ -494,26 +494,29 @@ Closed by the December wave: the Study Rooms seat takeover (B8, close code
 reject frame); UX audit A1-A8 (#299, #301); the AR 710-2 to AR 710-4 pass
 (#302), with DD Form 1750 re-cited to the form itself and AR 710-4 (the
 Army Publishing Directorate lists no prescribing directive for it); the flow
-audit and the 344px Readiness heatmap overlap (#303, #306).
+audit and the 344px Readiness heatmap overlap (#303, #306). Also closed: AUDIT-2026-09 decision 16, Team Training
+group runs no longer land in the device owner's personal attempt record.
 
-- **iOS/WebKit ratchet** (`tools/ios-webkit-baseline.json`): one entry left
-  on purpose, the iPad pin star (32x48, AUDIT-2026-09 decision 19 and UX
-  audit A5, which keeps pin stars on 600-799px and Fold5 rails).
-- **Rights records** for `creed-night-stalker`, `creed-combat-medic` and
-  `creed-cadet` (AUDIT-2026-09 decision 6). Checked 2026-12-18: public
-  copies (AUSA, AMEDD Regiment, ROTC battalion pages) name no author, so no
-  basis could be verified. Needs the owner or the issuing unit.
-- **373 frozen scenario choices** whose feedback does not fit the choice
-  (`tools/fixtures/scenario-feedback-match-baseline.json`), plus the
+- **iOS/WebKit ratchet** (`tools/ios-webkit-baseline.json`): DONE 2026-12-26, the
+  list is empty. The 96px rails (600-799px and Fold5) keep 32px pin stars (A5).
+- **Three creeds held for rights**: `creed-night-stalker`, `creed-combat-medic`
+  and `creed-cadet` (AUDIT-2026-09 decision 6). Public copies (AUSA, AMEDD
+  Regiment, ROTC battalion pages) name no author, so on 2026-12-26, with the
+  owner's approval, they were taken out of the app. One comes back only with a
+  complete rights record (`tools/test-spirit-of-the-cav.mjs` holds that).
+- **Frozen scenario choices** whose feedback does not fit the choice
+  (`tools/fixtures/scenario-feedback-match-baseline.json`, 373 at the start).
+  Being redrafted in batches of about 50 for an owner or subject-matter
+  spot-check (December 2026); the fixture's length is the live count. Plus the
   v1.18.1 content follow-ups (counseling cadence wording, `doc-promotions`
-  SGT TIS/TIG, `sgb-l1` quote). Need a subject-matter read.
+  SGT TIS/TIG, `sgb-l1` quote).
 - **ESP32 deck picker** never tried on the physical handheld.
 
 ## 3j. iPhone (2026-12-23): what is done, what only the phone can prove, what a native app needs
 
 The iPhone version is the Home Screen web app. The start-up, file-saving, PDF, launch-image and status-bar work is in CHANGELOG "Unreleased"; `tools/test-ios-home-screen.mjs` guards it with stand-ins for the two things a test browser lacks (the Home Screen flag and the share sheet).
 
-**By hand on the owner's iPhone 17 Pro Max, from the Home Screen icon:** (1) Export backup opens the share sheet, Save to Files works, and GUIDON is still there afterwards; (2) Library, any publication, Original PDF opens every page in the app chosen; (3) a cold start shows the guidon on dark, not a blank screen (export a backup, then remove and re-add the icon first: iOS reads the icon and launch images only when it is added, and removing it can delete progress); (4) on Field Manual the clock and battery are readable; (5) a "Print / Save as PDF" button opens the print sheet. Item 5 is untested: old reports say iOS ignores printing from Home Screen apps, nothing current confirms it, and nothing was changed.
+**By hand on the owner's iPhone 17 Pro Max, from the Home Screen icon:** (1) Export backup opens the share sheet, Save to Files works, and GUIDON is still there afterwards; (2) Library, any publication, Original PDF opens every page in the app chosen; (3) a cold start shows the guidon on dark, not a blank screen (export a backup, then remove and re-add the icon first: iOS reads the icon and launch images only when it is added, and removing it can delete progress); (4) on Field Manual the clock and battery are readable; (5) a "Print / Save as PDF" button opens the print sheet; (6) held sideways, the side menu is clear of the Dynamic Island; (7) after an update is published, reopening the app from its icon offers "Update now". Item 5 is untested: old reports say iOS ignores printing from Home Screen apps, nothing current confirms it, and nothing was changed.
 
 **A native iPhone app.** `ios/App` already builds and runs in the Simulator on every change. Installing it on a phone needs Apple signing, which only the owner can set up:
 - *Apple Developer Program*, 99 USD a year: a signed build could then come from the existing GitHub Mac runners and reach the phone through TestFlight. Still to build: a signed release lane, with the certificate and App Store Connect key kept as repository secrets (the repo holds none today, by design, so that is an owner decision).
