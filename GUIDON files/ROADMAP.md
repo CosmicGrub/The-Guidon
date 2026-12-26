@@ -477,32 +477,28 @@ Source: `GUIDON files/AUDIT-2026-09.md` section 6 (the audit of PRs #172-#183 an
 
 **Shipped from the old "Later" list (v1.17.0):** data-driven What's New; the legal package as a verified, version-stamped artifact; the macOS launch proof, the optional fixed-name Mac file and the notarization path (the owner switched the in-app Mac button to a direct download (`MAC_DIRECT_LINK = true`) on 2026-09-26, after v1.17.0's first real Apple run passed the launch proof); Study Rooms carrying PT plans and Team Training sessions; lanes on the ESP32 handheld (compiles and host-tests in CI; deck picker still to be tried on the physical device); per-unit content packs, built as opt-in "Unit decks" on the device (Settings -> Study Preferences) rather than through the build-time content-pack API, so a unit's cards can never enter the shipped bank, the ESP32 export or Study Rooms (see `guidon-app/docs/unit-packs.md`).
 
-**Later:** Board Simulator run history rolled up into the Readiness screen (in review: PR #304); a leader-side results view for Team Training (in review: PR #305; audit decision 16 still open); the owner-only items below.
+**Shipped from the "Later" list (December 2026, unreleased):** Board Simulator run history rolled up into the Readiness screen (PR #304); a leader-side results view for Team Training (PR #305; audit decision 16 still open). **Later:** the owner-only items below.
 
 **Owner decisions outstanding:** listed in the audit's section 5 (twenty items: repository settings, rights and content, product behaviour, release and platform).
 
 ## 3h. OPEN: follow-ups logged by earlier releases (Dec 2026 review)
 
 Each of these was found and written down by a release or audit, then not
-fixed. Checked against `main` at 4dde584 on 2026-12-17. Remove a line in
-the same change that fixes it. As of 2026-12-18, a fix for each line marked
-"in review" is waiting in the pull request named.
+fixed. First checked against `main` at 4dde584 on 2026-12-17; refreshed
+2026-12-22 after the December roadmap wave (PRs #297-#306) merged. Remove a
+line in the same change that fixes it.
 
-- **Study Rooms seat takeover (B8, CHANGELOG v1.18.1).** Both relays
-  (`src-tauri/src/room.rs` and `tools/room-server.mjs`) replace an existing
-  seat's socket on a bare `from` claim. Fix: replace only after a valid
-  `welcome`/token, and send a `reject` frame with a reason before close 4004.
-  In review: PR #298 (new close code 4006).
-- **UX audit A1-A8** (December 2026, Fold cover dock, Sections grid, Board
-  Drill fold, compact rail, tap targets). In review: PRs #299 and #301.
-- **iOS/WebKit ratchet** (`tools/ios-webkit-baseline.json`): 16 defects and
-  one unbounded `75vh` still tolerated (AUDIT-2026-09 decision 19). The
-  input-zoom and iPad Board Drill entries are in review in PR #299.
-- **AR 710-2 to AR 710-4 pass** (AUDIT-2026-09 decision 9): references remain
-  in the 92A board supplement, the 92A scenarios and the supply-discipline
-  content pack. In review: PR #302 (AR 710-4, 15 Apr 2026), which also moves
-  the property doctrine, lesson, scenario and DA 3161/2062/1687/2765
-  citations. DD Form 1750 still cites DA Pam 710-2-1 and needs a source.
+Closed by the December wave: the Study Rooms seat takeover (B8, close code
+4006, PR #298) and its reject-reason half (a wrong room code now closes 4007
+"no such room" instead of silence; a version mismatch was already the host's
+reject frame); UX audit A1-A8 (#299, #301); the AR 710-2 to AR 710-4 pass
+(#302), with DD Form 1750 re-cited to the form itself and AR 710-4 (the
+Army Publishing Directorate lists no prescribing directive for it); the flow
+audit and the 344px Readiness heatmap overlap (#303, #306).
+
+- **iOS/WebKit ratchet** (`tools/ios-webkit-baseline.json`): one entry left
+  on purpose, the iPad pin star (32x48, AUDIT-2026-09 decision 19 and UX
+  audit A5, which keeps pin stars on 600-799px and Fold5 rails).
 - **Rights records** for `creed-night-stalker`, `creed-combat-medic` and
   `creed-cadet` (AUDIT-2026-09 decision 6). Checked 2026-12-18: public
   copies (AUSA, AMEDD Regiment, ROTC battalion pages) name no author, so no
@@ -511,15 +507,9 @@ the same change that fixes it. As of 2026-12-18, a fix for each line marked
   (`tools/fixtures/scenario-feedback-match-baseline.json`), plus the
   v1.18.1 content follow-ups (counseling cadence wording, `doc-promotions`
   SGT TIS/TIG, `sgb-l1` quote). Need a subject-matter read.
-- **Contrast leftovers** (v1.18.0): focus rings and input borders under 3:1
-  in many themes, 117 raw accent-colour texts, SVG chart text unmeasured.
-- **Scheduler deferrals** (v1.18.0 item 4): end-of-pass panel, cap
-  intervals at the board date.
-- **Activity flows never played through end to end** at Fold and tablet
-  sizes (Quiz, Rapid Fire, Mock Board, scenarios, Forms, Study Rooms). Walked
-  2026-12-18 at 344, 884 and 1280px: no overflow, no console errors;
-  sentence-length text set in capitals fixed in PR #303. Still open: the
-  Readiness "All Categories" heatmap's column headers overlap at 344px.
+- **Contrast leftovers** (v1.18.0): 117 raw accent-colour texts, SVG chart
+  text unmeasured. (Focus rings and input borders reach 3:1 in all 30 themes
+  since PR #312.)
 - **ESP32 deck picker** never tried on the physical handheld.
 
 ## 3j. iPhone (2026-12-23): what is done, what only the phone can prove, what a native app needs

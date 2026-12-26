@@ -245,9 +245,10 @@ try {
     const pc = wsClient(S.wsUrl(wsBase, "ZULU-YANKEE-99", "peer"));
     await pc.opened;
     pc.send(mk("PEERCCCC", "hello", { name: "C", bankSig: "b" }, { room: "ZULU-YANKEE-99" }));
-    await sleep(250);
+    const pcClosed = await Promise.race([pc.closed, sleep(3000).then(() => null)]);
     const s2 = srv.stats();
-    s2.droppedBy && s2.droppedBy["no-host"] >= 1 ? ok("(3) a peer in a hostless room gets nothing (dropped no-host)") : bad("(3) hostless room: " + JSON.stringify(s2.droppedBy));
+    s2.droppedBy && s2.droppedBy["no-host"] >= 1 ? ok("(3) a peer in a hostless room reaches no one (dropped no-host)") : bad("(3) hostless room: " + JSON.stringify(s2.droppedBy));
+    pcClosed && pcClosed.code === 4007 ? ok("(3) ...and is told so: closed 4007 \"" + pcClosed.reason + "\" (a wrong code is not a full room)") : bad("(3) hostless room close: " + JSON.stringify(pcClosed));
     pc.ws.close();
     /* a second host for the same room is refused while the first is alive */
     const host2 = wsClient(S.wsUrl(wsBase, ROOM, "host"));
