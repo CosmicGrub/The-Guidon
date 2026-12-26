@@ -35,6 +35,9 @@
  *     wrapper, not the job timeout, always gets to write the verdict
  *   - a deadline that is not a number is refused up front
  *   - the default deadline is longer than the slowest healthy device measured
+ *   - the verifier itself (ios-simulator-run.sh, against a stand-in xcrun):
+ *     waits for an app that is slow to start instead of calling it dead, and
+ *     still fails one that never starts, dies, or stays on the launch screen
  *
  * bash: on Windows this looks for Git Bash (or $GUIDON_BASH) first, because a
  * bare `bash` on a Windows PATH is usually the WSL launcher.
@@ -44,6 +47,7 @@ import { mkdtemp, mkdir, writeFile, readFile, rm } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { deflateSync, crc32 } from "node:zlib";
 import { fileURLToPath } from "node:url";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -233,6 +237,57 @@ const FLAKE = "process died after launch; never progressed past the launch scree
   const m = src.match(/DEVICE_TIMEOUT="\$\{IOS_DEVICE_TIMEOUT:-(\d+)\}"/);
   check(m && Number(m[1]) >= 500, `default per-device deadline is ${m && m[1]} s - longer than the slowest healthy device measured (379 s)`, "default deadline: " + (m ? m[1] : "not found"));
   check(!/\r/.test(src), "the wrapper is LF-only (a CRLF shell script dies on the macOS runner)", "wrapper contains CR characters");
+}
+
+/* 13 - the verifier itself, with a stand-in xcrun. The app gets a PID on the
+   launchctl call number START, loses it from call number DIE on, and the
+   screen shows home, then the launch screen, then (unless STUCK) the app. */
+{
+  const png = (seed) => {
+    const w = 64, h = 64, rows = [];
+    for (let y = 0; y < h; y++) { const r = Buffer.alloc(1 + w * 3); for (let x = 0; x < w; x++) { r[1 + x * 3] = (x * 4 + seed) & 255; r[2 + x * 3] = (y * 4 + seed * 3) & 255; r[3 + x * 3] = (x * y + seed) & 255; } rows.push(r); }
+    const chunk = (type, data) => { const body = Buffer.concat([Buffer.from(type), data]); const len = Buffer.alloc(4), crc = Buffer.alloc(4); len.writeUInt32BE(data.length); crc.writeUInt32BE(crc32(body)); return Buffer.concat([len, body, crc]); };
+    const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2;
+    return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("IDAT", deflateSync(Buffer.concat(rows))), chunk("IEND", Buffer.alloc(0))]);
+  };
+  const bin = path.join(scratch, "bin");
+  await mkdir(bin, { recursive: true });
+  for (const [name, seed] of [["home", 10], ["splash", 90], ["app", 170]]) await writeFile(path.join(bin, name + ".png"), png(seed));
+  const XCRUN = `#!/usr/bin/env bash
+here="$(cd "$(dirname "$0")" && pwd)"
+shift
+polls() { cat "$FAKE/polls" 2>/dev/null || echo 0; }
+running() { n="$(polls)"; [ "$n" -ge "$START" ] && [ "$n" -lt "$DIE" ]; }
+case "$1" in
+  list) echo '{"devices":{"com.apple.CoreSimulator.SimRuntime.iOS-26-5":[{"name":"Phone A","udid":"U1","isAvailable":true}]}}' ;;
+  launch) exec sleep 60 ;;
+  spawn) case "$3" in
+      launchctl) echo $(( $(polls) + 1 )) > "$FAKE/polls"; if running; then echo "4242 0 UIKitApplication:app.guidon.trainer[1]"; fi ;;
+      *) exec sleep 60 ;;
+    esac ;;
+  io) if ! running; then f=home; elif [ -f "$FAKE/seen" ] && [ "$STUCK" != 1 ]; then f=app; else f=splash; touch "$FAKE/seen"; fi; cp "$here/$f.png" "$4" ;;
+esac
+exit 0
+`;
+  await writeFile(path.join(bin, "xcrun"), XCRUN, { mode: 0o755 });
+  const verify = async (env) => {
+    const fake = path.join(scratch, "sim-" + (++seq));
+    await mkdir(fake, { recursive: true });
+    const r = spawnSync(BASH, ["-c", 'export PATH="$FAKE_BIN:$PATH"; exec bash "$1"', "bash", fwd(path.join(HERE, "ios-simulator-run.sh"))], { encoding: "utf8", timeout: 45000,
+      env: { ...process.env, FAKE_BIN: fwd(bin), FAKE: fwd(fake), APP_PATH: "/tmp/App.app", DEVICES: "Phone A", BUNDLE_ID: "app.guidon.trainer", IOS_EVIDENCE_DIR: fwd(path.join(fake, "evidence")), HOME: fwd(fake),
+        GITHUB_STEP_SUMMARY: "", SETTLE: "1", LAUNCH_WAIT: "8", START: "1", DIE: "999", STUCK: "0", ...env } });
+    return { code: r.status, log: (r.stdout || "") + (r.stderr || "") };
+  };
+  const slow = await verify({ START: "3" });
+  check(slow.code === 0 && /Phone A \| PASS/.test(slow.log) && /started only after about 4s more/.test(slow.log), "an app the runner is slow to start is waited for, then passes (it used to be 'process died after launch')", `exit ${slow.code}\n${slow.log}`);
+  const never = await verify({ START: "999", LAUNCH_WAIT: "2" });
+  check(never.code === 1 && /Phone A \| FAIL \| app never started; never progressed/.test(never.log), "an app that never starts is still red, and is called that", `exit ${never.code}\n${never.log}`);
+  const died = await verify({ DIE: "2" });
+  check(died.code === 1 && /Phone A \| FAIL \| process died after launch/.test(died.log), "an app that starts and then goes away is still 'process died after launch'", `exit ${died.code}\n${died.log}`);
+  const stuck = await verify({ START: "2", STUCK: "1" });
+  check(stuck.code === 1 && /Phone A \| FAIL \| never progressed past the launch screen/.test(stuck.log), "an app that starts late and stays on the launch screen is still red", `exit ${stuck.code}\n${stuck.log}`);
+  const flake = await run(["Phone A|1|fail:app never started; never progressed past the launch screen", "Phone A|2|pass"], { devices: "Phone A" });
+  check(flake.code === 0 && flake.callsFor("Phone A") === 2, "'app never started' is retried once, like the other runner faults", `exit ${flake.code}\n${flake.log}`);
 }
 
 await rm(scratch, { recursive: true, force: true }).catch(() => {});
