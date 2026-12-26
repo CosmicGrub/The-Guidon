@@ -266,6 +266,46 @@ panel on #/share (`src/index.html`) stop being true as written. Rewrite the two
 together, and `tools/test-share-mac-first-open.mjs` in the same change - it is
 what holds them in step.
 
+## Linux: AppImage, .deb and .rpm (added 2026-12-19)
+
+**Linux release assets** (`.github/workflows/release-linux.yml`) is its own
+lane, shaped like the Mac one. `release-cut.yml` dispatches it beside the other
+two. It builds on `ubuntu-22.04` from the version tag and attaches:
+
+| File | For |
+|---|---|
+| `GUIDON-X.Y.Z-linux-x86_64.AppImage` | almost any 64-bit Linux, no install |
+| `GUIDON-linux-x86_64.AppImage` | the never-changing name (same bytes) |
+| `GUIDON-X.Y.Z-linux-amd64.deb` | Ubuntu, Debian, Mint, Pop!_OS |
+| `GUIDON-X.Y.Z-linux-x86_64.rpm` | Fedora, RHEL, openSUSE |
+
+Every Linux file is **optional** in `tools/release-manifest.mjs`, so a failed
+Linux build never holds a release out of Latest; nothing in
+`release-assets.yml` waits on it. Linux packages need no signing key and no
+secrets. Before publishing, the lane runs `tools/linux-selftest.sh` against the
+AppImage under a virtual display: the app must boot, report at least 35 routes,
+30 themes and one `main` window, and exit 0. A failed self-test publishes
+nothing. To re-run: Actions, **Linux release assets**, Run workflow on `main`.
+
+The same self-test runs on every pull request that touches the app, in
+`desktop.yml`'s `bundle-linux` job (debug build, plus `cargo test --locked` on
+Linux).
+
+**Turning on the direct Linux download** (owner, once one real run has gone
+green): the #/share page's Linux button points at the releases list until
+`const LINUX_DIRECT_LINK = false;` in `src/index.html` is set to `true`. Do it
+only after `node tools/lint-release-state.mjs --published vX.Y.Z --repo
+CosmicGrub/The-Guidon` shows that the Latest release carries
+`GUIDON-linux-x86_64.AppImage`, and after opening that AppImage on a real Linux
+machine once. Rollback is setting it back to `false`.
+
+**What a Linux user needs.** The AppImage and packages use the system's
+WebKitGTK 4.1 (`libwebkit2gtk-4.1-0`), which Ubuntu 22.04+, Debian 12+,
+Fedora 37+ and Mint 21+ ship. The .deb and .rpm pull it in automatically. Study
+Rooms hosting on Linux lists the machine's LAN addresses (getifaddrs) and holds
+a systemd sleep inhibitor while a room is open; a firewall (ufw, firewalld)
+must allow the room port, the same as on Windows.
+
 ## Rules the automation now enforces
 
 - **No tag without green CI.** `release-cut.yml` runs only on main, checks that

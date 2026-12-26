@@ -81,7 +81,7 @@ concurrency:
 env:
   NODE_VERSION: '24'
   APP_ID: app.guidon.trainer
-  DEFAULT_DEVICES: 'iPhone SE (3rd generation),iPhone 16,iPhone 16 Pro Max,iPad (10th generation)'
+  DEFAULT_DEVICES: 'iPhone SE (3rd generation),iPhone 16,iPhone 17 Pro Max,iPad (10th generation)'
 
 jobs:
   resolve:

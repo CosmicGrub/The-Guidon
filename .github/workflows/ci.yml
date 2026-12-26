@@ -733,8 +733,8 @@ jobs:
             tests: "test:contrast-tabs-2"
           - name: "74-contrasttabs3"
             tests: "test:contrast-tabs-3"
-          - name: "75-updatedetector-ioshomescreen-contrastnontext"
-            tests: "test:update-detector test:ios-home-screen test:contrast-nontext"
+          - name: "75-updatedetector-ioshomescreen-contrastnontext-targetdevices"
+            tests: "test:update-detector test:ios-home-screen test:contrast-nontext test:target-devices"
     steps:
       - name: Checkout
         # Roadmap audit round 4, "CI / supply-chain hardening" bucket: same

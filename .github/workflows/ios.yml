@@ -10,7 +10,7 @@ on:
       devices:
         description: 'Comma-separated Simulator device names'
         required: false
-        default: 'iPhone SE (3rd generation),iPhone 16,iPhone 16 Pro Max,iPad (10th generation)'
+        default: 'iPhone SE (3rd generation),iPhone 16,iPhone 17 Pro Max,iPad (10th generation)'
   push:
     branches: [main]
     paths:
@@ -41,7 +41,7 @@ permissions:
 env:
   APP_ID: app.guidon.trainer
   CAP_MAJOR: '8'
-  DEFAULT_DEVICES: 'iPhone SE (3rd generation),iPhone 16,iPhone 16 Pro Max,iPad (10th generation)'
+  DEFAULT_DEVICES: 'iPhone SE (3rd generation),iPhone 16,iPhone 17 Pro Max,iPad (10th generation)'
 
 defaults:
   run:

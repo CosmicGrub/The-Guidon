@@ -44,6 +44,7 @@ window.G = window.G || {};
     android: { name: "GUIDON-android.apk", label: "Android app" },
     windows: { name: "GUIDON-windows-setup.exe", label: "Windows installer" },
     mac: { name: "GUIDON-macos-universal.dmg", label: "Mac disk image" },
+    linux: { name: "GUIDON-linux-x86_64.AppImage", label: "Linux AppImage" },
   };
 
   function repo() {
@@ -186,12 +187,18 @@ window.G = window.G || {};
 
   /* ----------------------------------------------------------- platform */
 
-  /** "android" | "windows" | "mac" | "file" | "" - which file this build updates from. */
+  /** "android" | "windows" | "mac" | "linux" | "file" | "" - which file this build updates from. */
   function platform() {
     var f = G.caps && G.caps.fork ? G.caps.fork() : "";
     if (f === "android") return "android";
     if (f === "standalone") return "file";
-    if (f === "tauri") return /Macintosh|Mac OS X/.test(navigator.userAgent || "") ? "mac" : "windows";
+    if (f === "tauri") {
+      var ua = navigator.userAgent || "";
+      if (/Macintosh|Mac OS X/.test(ua)) return "mac";
+      // The Linux desktop app (WebKitGTK says "X11; Linux" or "Linux x86_64").
+      if (/Linux|X11/.test(ua) && !/Android/.test(ua)) return "linux";
+      return "windows";
+    }
     return "";
   }
   /** Only the builds that cannot update themselves. */
@@ -258,6 +265,7 @@ window.G = window.G || {};
     android: "Your device will download the file and ask to install it. Android may first ask you to allow installs from this source. Your study data stays on this device.",
     windows: "Run the downloaded file to update. Your study data stays.",
     mac: "Open the downloaded file to update. Your study data stays.",
+    linux: "Allow the downloaded AppImage to run (right-click, Properties, Permissions, or chmod +x), then open it. It replaces the old one; your study data stays.",
     file: "This opens the release page, where you can download the newest GUIDON file. Export a backup first (Profile, Backup & restore): a new copy of the file may not see this copy's saved data.",
   };
 
@@ -353,7 +361,7 @@ window.G = window.G || {};
       // A link tap is proven on Android and in a saved file, not on the desktop
       // shell (see currency.js buildAgeNote): never leave a button that might do
       // nothing as the only way - the same address is there to type.
-      if (plat === "windows" || plat === "mac") {
+      if (plat === "windows" || plat === "mac" || plat === "linux") {
         out.appendChild(el("p.hint", { style: "margin:6px 0 0", text: "If nothing opens, type this address into a browser:" }));
         out.appendChild(el("p", { id: "update-check-address", text: href, style: "margin:2px 0 0;font-family:var(--font-mono);font-size:.85rem;word-break:break-all;user-select:all;-webkit-user-select:all" }));
       }

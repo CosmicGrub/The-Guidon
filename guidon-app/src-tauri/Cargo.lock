@@ -1490,6 +1490,7 @@ dependencies = [
 name = "guidon"
 version = "1.18.1"
 dependencies = [
+ "libc",
  "rcgen",
  "rustls",
  "rustls-pki-types",

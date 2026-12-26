@@ -1690,3 +1690,15 @@ Week two of the roadmap §70 shipped week one of: the motion-system work, the ta
 
 **Verified:** every item this section covers has its own dedicated Playwright pass, run and passing before moving to the next item — the same discipline as every prior week. The one place that discipline paid for itself directly: the tab-strip regression was caught by the project's own general-purpose safety net (`verify.mjs`), not a bespoke check written for this specific change, which is the whole reason that sweep exists as a standing part of `npm test` rather than a one-off. A single `test:privacy` failure during a later parallel run was confirmed transient by running it standalone (clean) before being set aside, rather than either ignored or over-investigated. v1.4.13 across index.html/package.json/tauri.conf.json/Android (versionCode 10413).
 
+## 72. Every Platform the Owner Named, and the Owner's Own Two Phones (2026-12-19, unreleased)
+
+**Ask.** Chris: GUIDON has to work, with full compatibility, on Windows, Linux, iOS and Android; APKs for Android, the PWA for iOS until it can be sideloaded. Then: his phones are a Galaxy Z Fold5 and an iPhone 17 Pro Max, and both get bug testing and benchmarking.
+
+**What the repo already had.** Windows, Android, the iOS PWA and a Mac lane were all real. Linux was the one gap: no build target, no release file, the share page handed Linux visitors the Windows installer, and the Rust room host listed no LAN address on anything but Windows.
+
+**What was built.** A Linux overlay config (`tauri.linux.conf.json`: AppImage, .deb, .rpm) so `tauri.conf.json` stays byte-pinned; `getifaddrs` LAN listing and a systemd sleep inhibitor for Study Rooms on Linux; a Linux self-test script; a `bundle-linux` CI job; an optional `release-linux.yml` lane that cannot decide Latest (proved by lint and test, like the Mac lane); Linux rows on the release page and a Linux panel on #/share behind `LINUX_DIRECT_LINK`. For the phones: `test-target-devices.mjs` sweeps all 48 screens on Fold5 cover and inner and iPhone 17 Pro Max, both orientations, and records boot and per-screen timings; the WebKit check and the iOS Simulator job now include the iPhone 17 Pro Max.
+
+**Found on the way.** Five Rust mock-runtime tests had never passed on Linux: they built their IPC request with the Windows page origin, so Tauri refused the call as coming from a remote page. They now take the origin per OS. Nothing about the shipped Windows app changed.
+
+**Verified here, not assumed.** A real release build on Linux produced all three bundles; the AppImage self-test reported 48 routes and 30 themes on four runs, including from a cold extract; the 999-route twin exits 1. `cargo test --locked` passes on Linux. `lint:patterns`, the release pipeline, release state, share, responsive and room-web suites pass. The device suite passed on all six profiles (boot under 1.4 s, screens p90 under 120 ms at 2x throttle). Not verified here: WebKit (no WebKit browser in this environment; CI runs it), and anything on the physical Fold5 or iPhone, which needs the owner (`docs/device-test-plan.md`).
+

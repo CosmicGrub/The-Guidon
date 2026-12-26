@@ -76,6 +76,10 @@ const DEVICES = [
   { name: "iphone-13mini", ...devices["iPhone 13 Mini"] },
   { name: "iphone-16", ...devices["iPhone 16"] },
   { name: "iphone-16-pro-max", ...devices["iPhone 16 Pro Max"] },
+  // The owner's own phone (2026-12-19): same 440 CSS px class as the 16 Pro
+  // Max, so it adds no new layout width, but it is the device GUIDON is
+  // actually used on, and its Simulator replaced the 16 Pro Max in ios.yml.
+  { name: "iphone-17-pro-max", ...devices["iPhone 17 Pro Max"] },
   { name: "ipad-10th-gen", ...devices["iPad (gen 7)"], viewport: { width: 820, height: 1180 } },
 ];
 

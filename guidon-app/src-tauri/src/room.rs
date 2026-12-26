@@ -1744,9 +1744,68 @@ pub fn list_ipv4_interfaces() -> Vec<AddressInfo> {
     {
         win_adapters::list()
     }
-    #[cfg(not(windows))]
+    #[cfg(unix)]
+    {
+        unix_adapters::list()
+    }
+    #[cfg(not(any(windows, unix)))]
     {
         Vec::new()
+    }
+}
+
+/// Linux (and macOS) desktop builds, added 2026-12-19 with the Linux fork:
+/// the POSIX `getifaddrs(3)` walk, the same list `ip addr` / `ifconfig`
+/// print. Before this, every non-Windows desktop build returned an empty
+/// list, so a Linux or Mac host could open a room but had no address to
+/// show anyone. Same filter as the Windows walk above: IPv4 only, never
+/// loopback or 0.0.0.0, and only interfaces that are up.
+#[cfg(unix)]
+mod unix_adapters {
+    use super::AddressInfo;
+    use std::ffi::CStr;
+    use std::net::Ipv4Addr;
+
+    pub fn list() -> Vec<AddressInfo> {
+        let mut head: *mut libc::ifaddrs = std::ptr::null_mut();
+        if unsafe { libc::getifaddrs(&mut head) } != 0 || head.is_null() {
+            return Vec::new();
+        }
+        let mut out = Vec::new();
+        let mut cur = head;
+        while !cur.is_null() {
+            let ifa = unsafe { &*cur };
+            let up = (ifa.ifa_flags as libc::c_int & libc::IFF_UP) != 0;
+            if up && !ifa.ifa_addr.is_null() && i32::from(unsafe { (*ifa.ifa_addr).sa_family }) == libc::AF_INET {
+                let sin = unsafe { &*(ifa.ifa_addr as *const libc::sockaddr_in) };
+                // s_addr is in network byte order: its in-memory bytes are
+                // already a.b.c.d.
+                let ip = Ipv4Addr::from(sin.sin_addr.s_addr.to_ne_bytes());
+                if !ip.is_loopback() && !ip.is_unspecified() {
+                    let name = if ifa.ifa_name.is_null() {
+                        String::new()
+                    } else {
+                        unsafe { CStr::from_ptr(ifa.ifa_name) }.to_string_lossy().into_owned()
+                    };
+                    out.push(AddressInfo { name, ip: ip.to_string() });
+                }
+            }
+            cur = ifa.ifa_next;
+        }
+        unsafe { libc::freeifaddrs(head) };
+        out
+    }
+}
+
+#[cfg(all(test, unix))]
+mod unix_adapters_tests {
+    #[test]
+    fn lists_no_loopback_or_unspecified_address_and_every_ip_parses() {
+        for a in super::unix_adapters::list() {
+            let ip: std::net::Ipv4Addr = a.ip.parse().expect("an IPv4 address");
+            assert!(!ip.is_loopback() && !ip.is_unspecified(), "{} {}", a.name, a.ip);
+            assert!(!a.name.is_empty(), "every interface has a name");
+        }
     }
 }
 
@@ -1839,6 +1898,11 @@ pub struct KeepAwake {
     stop: Option<std::sync::mpsc::Sender<()>>,
     held: Arc<AtomicBool>,
     pub mode: &'static str,
+    /// Linux: the `systemd-inhibit ... sleep infinity` child that holds the
+    /// idle/sleep inhibitor lock for the room's lifetime. Killed on drop,
+    /// which releases the lock (logind drops it when the holder exits).
+    #[cfg(target_os = "linux")]
+    inhibitor: Option<std::process::Child>,
 }
 
 #[cfg(windows)]
@@ -1878,7 +1942,33 @@ impl KeepAwake {
                 return KeepAwake { stop: Some(tx), held, mode: "SetThreadExecutionState(ES_CONTINUOUS|ES_SYSTEM_REQUIRED|ES_DISPLAY_REQUIRED)" };
             }
         }
-        KeepAwake { stop: None, held, mode: "none" }
+        #[cfg(target_os = "linux")]
+        {
+            // X13 on Linux: logind's inhibitor lock, taken the standard way
+            // (systemd-inhibit holding a child that never exits). A distro
+            // without systemd, or a sandbox that refuses it, simply gets
+            // mode "none" - the same honest answer as before this existed.
+            let child = std::process::Command::new("systemd-inhibit")
+                .args(["--what=idle:sleep", "--who=GUIDON", "--why=Hosting a GUIDON Study Room", "--mode=block", "sleep", "infinity"])
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .spawn();
+            if let Ok(mut child) = child {
+                // systemd-inhibit exits at once when logind refuses the lock;
+                // a child still running after a short wait is holding it.
+                std::thread::sleep(Duration::from_millis(150));
+                if matches!(child.try_wait(), Ok(None)) {
+                    held.store(true, Ordering::SeqCst);
+                    return KeepAwake { stop: None, held, mode: "systemd-inhibit(idle:sleep)", inhibitor: Some(child) };
+                }
+            }
+            return KeepAwake { stop: None, held, mode: "none", inhibitor: None };
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            KeepAwake { stop: None, held, mode: "none" }
+        }
     }
     pub fn held(&self) -> bool {
         self.held.load(Ordering::SeqCst)
@@ -1886,6 +1976,12 @@ impl KeepAwake {
 }
 impl Drop for KeepAwake {
     fn drop(&mut self) {
+        #[cfg(target_os = "linux")]
+        if let Some(mut child) = self.inhibitor.take() {
+            let _ = child.kill();
+            let _ = child.wait();
+            self.held.store(false, Ordering::SeqCst);
+        }
         if let Some(tx) = self.stop.take() {
             let _ = tx.send(());
             for _ in 0..50 {

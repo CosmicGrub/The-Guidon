@@ -127,6 +127,21 @@ async function panelState(page) {
 }
 
 // ============================================================
+// CASE 3L — Linux desktop browser visitor (the Linux fork, 2026-12-19)
+// ============================================================
+{
+  const page = await newPage({ viewport: { width: 1280, height: 900 }, userAgent: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Safari/537.36" });
+  await gotoShare(page);
+  const s = await panelState(page);
+  /You're on Linux/.test(s.recText || "") ? ok("Linux: recommendation panel identifies Linux (not handed the Windows installer)") : bad("Linux: recText = " + s.recText);
+  s.recLinkHref === "https://github.com/CosmicGrub/The-Guidon/releases"
+    ? ok("Linux: with LINUX_DIRECT_LINK off the button opens the releases list (never a dead link)")
+    : bad("Linux: recLinkHref = " + s.recLinkHref);
+  !/windows-setup\.exe/.test(s.recLinkHref || "") ? ok("Linux: never offered the Windows .exe") : bad("Linux: offered the Windows installer");
+  await page.close();
+}
+
+// ============================================================
 // CASE 4 — simulated Tauri desktop shell: render() must delegate to
 // renderNative() entirely, same as the Android case below - there is no
 // reachable path where the solo/group fork's own "isShell() true" branch
