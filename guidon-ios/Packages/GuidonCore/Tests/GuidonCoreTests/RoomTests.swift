@@ -94,7 +94,7 @@ private let start = Date(timeIntervalSince1970: 1_000)
 
     @Test func silenceEndsTheRoomAndTheSeatCanBeTakenBack() throws {
         var seat = try seated()
-        seat.checkContact(now: start + 15)
+        for second in 1...15 { seat.checkContact(now: start + Double(second)) }
         #expect(seat.status == .seated)
         seat.checkContact(now: start + 15.5)
         #expect(seat.status == .over(.lostContact(hadSeat: true)))
@@ -107,9 +107,28 @@ private let start = Date(timeIntervalSince1970: 1_000)
         #expect(!seat.hello(now: start + 22).contains("resume"))
     }
 
+    @Test func onlyVisibleChangesRedrawTheRoom() throws {
+        let before = try seated()
+        var seat = before
+        seat.checkContact(now: start + 1)
+        #expect(!seat.looksDifferent(from: before))
+        seat.lostConnection()
+        #expect(seat.looksDifferent(from: before))
+    }
+
+    @Test func aPausedAppGetsTimeToCatchUp() throws {
+        var seat = try seated()
+        seat.checkContact(now: start + 40)
+        #expect(seat.status == .seated)
+        for second in 41...55 { seat.checkContact(now: start + Double(second)) }
+        #expect(seat.status == .seated)
+        seat.checkContact(now: start + 56)
+        #expect(seat.status == .over(.lostContact(hadSeat: true)))
+    }
+
     @Test func nobodyAnsweringIsNotALostSeat() {
         var seat = RoomSeat(room: "ALPHA-BRAVO-42", name: "A", now: start)
-        seat.checkContact(now: start + 16)
+        for second in 1...16 { seat.checkContact(now: start + Double(second)) }
         #expect(seat.status == .over(.lostContact(hadSeat: false)))
         #expect(!seat.hasHeardFromHost)
     }

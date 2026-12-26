@@ -132,6 +132,7 @@ public struct RoomSeat: Sendable {
 
     public static let nameLimit = 24
     static let silenceLimit: TimeInterval = 15
+    static let pause: TimeInterval = 3
     static let largestMessage = 4096 + 64
 
     public let room: String
@@ -145,6 +146,7 @@ public struct RoomSeat: Sendable {
     private var token: String?
     private var host: String?
     private var lastHeard: Date
+    private var lastChecked: Date
 
     public init(room: String, name: String, fingerprint: String = Self.newFingerprint(), now: Date) {
         self.room = room
@@ -155,6 +157,7 @@ public struct RoomSeat: Sendable {
         self.name = clipped.isEmpty ? "GUEST" : clipped
         self.fingerprint = fingerprint
         lastHeard = now
+        lastChecked = now
     }
 
     /// Random for every room, so two rooms can't tell it was the same phone.
@@ -165,6 +168,11 @@ public struct RoomSeat: Sendable {
     public var turnSeat: RoomSnapshot.Seat? { snapshot?.seats.first { $0.seatNo == snapshot?.turnSeat } }
     public var isMyTurn: Bool { seatNumber != nil && snapshot?.turnSeat == seatNumber }
 
+    /// False when only the bookkeeping moved on, such as when the host was last heard.
+    public func looksDifferent(from other: RoomSeat) -> Bool {
+        status != other.status || snapshot != other.snapshot || seatNumber != other.seatNumber || hostSharedSomething != other.hostSharedSomething
+    }
+
     // MARK: Sending
 
     /// Send first on every connection. With a seat already held it asks for that seat back.
@@ -172,6 +180,7 @@ public struct RoomSeat: Sendable {
     public mutating func hello(now: Date) -> String {
         status = .connecting
         lastHeard = now
+        lastChecked = now
         var body: [String: Value] = ["name": .text(name), "bankSig": .text("guest")]
         if let token { body["resume"] = .text(token) }
         return message("hello", body)
@@ -244,8 +253,12 @@ public struct RoomSeat: Sendable {
     }
 
     /// Call about twice a second. Ends the room when the host has gone quiet.
+    /// A long gap between calls means the phone paused the app, not that the host
+    /// left: messages may be waiting to be read, so the silence is counted afresh.
     public mutating func checkContact(now: Date) {
         if case .over = status { return }
+        if now.timeIntervalSince(lastChecked) > Self.pause { lastHeard = now }
+        lastChecked = now
         if now.timeIntervalSince(lastHeard) > Self.silenceLimit { lostConnection() }
     }
 

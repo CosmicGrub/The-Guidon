@@ -145,7 +145,8 @@ struct Countdown: View {
     let finished: () -> Void
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 0.2)) { context in
+        // A fixed start: with .now, every redraw from outside would restart the schedule.
+        TimelineView(.periodic(from: end.addingTimeInterval(-Double(seconds)), by: 0.2)) { context in
             let left = max(0, end.timeIntervalSince(context.date))
             HStack(spacing: 12) {
                 ProgressView(value: min(left, Double(seconds)), total: Double(seconds)).tint(left < 6 ? Theme.bad : nil)

@@ -13,14 +13,23 @@ import Security
 @MainActor @Observable
 final class RoomConnection: Identifiable {
     let link: RoomLink
+    /// What the screens show. Set only when something visible changed: the clock and the
+    /// host's pings touch the seat every second, and each write here redraws the room.
     private(set) var seat: RoomSeat
 
+    @ObservationIgnored private var live: RoomSeat { didSet { if live.looksDifferent(from: seat) { seat = live } } }
     @ObservationIgnored private var connection: NWConnection?
     @ObservationIgnored private var clock: Task<Void, Never>?
+    /// One quiet try to take the seat back before asking the person what to do.
+    @ObservationIgnored private var mayRejoin = true
+    /// A finished round's score that could not be sent while the connection was down.
+    @ObservationIgnored private var unsentScore: Int?
 
     init(link: RoomLink, name: String) {
         self.link = link
-        seat = RoomSeat(room: link.room, name: name, now: .now)
+        let seat = RoomSeat(room: link.room, name: name, now: .now)
+        self.seat = seat
+        live = seat
     }
 
     /// Joins, or takes the same seat back after losing contact.
@@ -33,7 +42,7 @@ final class RoomConnection: Identifiable {
         parameters.defaultProtocolStack.applicationProtocols.insert(socket, at: 0)
         let connection = NWConnection(to: .url(link.socketURL), using: parameters)
         self.connection = connection
-        let hello = seat.hello(now: .now)
+        let hello = live.hello(now: .now)
         connection.stateUpdateHandler = { [weak self, weak connection] state in
             MainActor.assumeIsolated {
                 guard let self, let connection, connection === self.connection else { return }
@@ -41,7 +50,7 @@ final class RoomConnection: Identifiable {
                 case .ready:
                     self.send(hello)
                     self.listen(on: connection)
-                case .failed: self.seat.lostConnection(); self.drop()
+                case .failed: self.live.lostConnection(); self.settle()
                 // .waiting covers "allow local network access?", so give the person time; the clock ends it.
                 default: break
                 }
@@ -52,25 +61,27 @@ final class RoomConnection: Identifiable {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(500))
                 guard let self, !Task.isCancelled else { return }
-                self.seat.checkContact(now: .now)
-                self.stopIfOver()
+                self.live.checkContact(now: .now)
+                self.settle()
             }
         }
     }
 
     func leave() {
-        if let connection, seat.status == .seated {
-            let goodbye = Data(seat.goodbye().utf8)
+        if let connection, live.status == .seated {
+            let goodbye = Data(live.goodbye().utf8)
             connection.send(content: goodbye, contentContext: Self.text, completion: .contentProcessed { _ in connection.cancel() })
             self.connection = nil
         }
         drop()
     }
 
-    func ready() { send(seat.ready()) }
-    func answered() { send(seat.answered()) }
-    func askForNextCard() { send(seat.askForNextCard()) }
-    func score(_ value: Int) { send(seat.score(value)) }
+    func ready() { send(live.ready()) }
+    func answered() { send(live.answered()) }
+    func askForNextCard() { send(live.askForNextCard()) }
+    func score(_ value: Int) {
+        if live.status == .seated { send(live.score(value)) } else { unsentScore = value }
+    }
 
     // MARK: The connection
 
@@ -88,11 +99,11 @@ final class RoomConnection: Identifiable {
             MainActor.assumeIsolated {
                 guard let self, let connection, connection === self.connection else { return }
                 switch arrival {
-                case .message(let text): if let reply = self.seat.receive(text, now: .now) { self.send(reply) }
-                case .closed(let code): if let code { self.seat.closed(code: code) } else { self.seat.lostConnection() }
+                case .message(let text): if let reply = self.live.receive(text, now: .now) { self.send(reply) }
+                case .closed(let code): if let code { self.live.closed(code: code) } else { self.live.lostConnection() }
                 case .other: break
                 }
-                self.stopIfOver()
+                self.settle()
                 if connection === self.connection { self.listen(on: connection) }
             }
         }
@@ -112,8 +123,21 @@ final class RoomConnection: Identifiable {
         }
     }
 
-    private func stopIfOver() {
-        if case .over = seat.status { drop() }
+    /// Acts on whatever the last message, error or tick did to the seat.
+    private func settle() {
+        switch live.status {
+        case .seated:
+            mayRejoin = true
+            if let score = unsentScore {
+                unsentScore = nil
+                if live.isMyTurn { send(live.score(score)) }
+            }
+        case .over(.lostContact(hadSeat: true)) where mayRejoin:
+            mayRejoin = false
+            join()
+        case .over: drop()
+        default: break
+        }
     }
 
     private func drop() {
