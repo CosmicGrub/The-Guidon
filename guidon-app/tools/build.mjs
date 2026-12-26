@@ -913,7 +913,12 @@ async function main() {
   // Simulator collector (tools/ios-simulator-run.sh, `simctl launch
   // --console-pty`) gets a probe out of a shell where no hash can be typed.
   // Off by default; ci.yml's ordinary builds never set it.
-  const capsProbeFlag = process.env.GUIDON_CAPS_PROBE === "1" ? `\nwindow.GUIDON_CAPS_PROBE = true;` : "";
+  // The same flag prints GUIDON_PAINTED once the app's own first screen (the
+  // welcome overlay, or a route in place of "Loading GUIDON") has been through
+  // two animation frames. The Simulator collector needs that to tell a stuck
+  // launch screen from an app that was drawn before its first screenshot.
+  const PAINTED = `(function paint(){var o=document.getElementById("ob-overlay"),r=document.getElementById("route");if(o||(r&&r.childElementCount&&!/Loading GUIDON/.test(r.textContent)))requestAnimationFrame(function(){requestAnimationFrame(function(){console.log("GUIDON_PAINTED")})});else setTimeout(paint,100)})();`;
+  const capsProbeFlag = process.env.GUIDON_CAPS_PROBE === "1" ? `\nwindow.GUIDON_CAPS_PROBE = true;\n${PAINTED}` : "";
   const WEB_MARK = `window.GUIDON_SINGLEFILE = false;\nwindow.GUIDON_FORK = "web";${capsProbeFlag}`;
   standalone = sub(standalone, SINGLEFILE_ANCHOR, STANDALONE_MARK, "fork marker (standalone)");
   assertRouteModulesPresent(standalone, "dist/guidon-standalone.html");
