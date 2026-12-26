@@ -48,10 +48,10 @@ section shows how old each policy area is and who to confirm it with, because
 
 | Fork | Get it | Built from |
 |---|---|---|
-| **Windows (PC)** | [`releases/v1.4.7/GUIDON_1.4.7_x64-setup.exe`](releases/v1.4.7/) — per-user installer, no admin. MSI alongside for managed deployment. | [`guidon-app/src-tauri/`](guidon-app/src-tauri/) (Tauri 2, ~2.4 MB) |
-| **Android** | [`releases/v1.4.7/GUIDON-1.4.7-release.apk`](releases/v1.4.7/) — signed, sideloadable. AAB alongside for a future Play listing. | [`guidon-app/android/`](guidon-app/android/) (Capacitor 8) |
+| **Windows (PC)** | [`GUIDON-windows-setup.exe`](https://github.com/CosmicGrub/The-Guidon/releases/latest/download/GUIDON-windows-setup.exe) — per-user installer, no admin. MSI on the [releases page](https://github.com/CosmicGrub/The-Guidon/releases/latest) for managed deployment. No-install build: [`GUIDON-1.4.7-portable.exe`](releases/v1.4.7/) (old version, the last one made). | [`guidon-app/src-tauri/`](guidon-app/src-tauri/) (Tauri 2, ~2.4 MB) |
+| **Android** | [`GUIDON-android.apk`](https://github.com/CosmicGrub/The-Guidon/releases/latest/download/GUIDON-android.apk) — signed, sideloadable. AAB on the [releases page](https://github.com/CosmicGrub/The-Guidon/releases/latest) for a future Play listing. | [`guidon-app/android/`](guidon-app/android/) (Capacitor 8) |
 | **Web / PWA** | Host the built `web/` bundle on any static server — installs as an app on Android, Windows and iOS, works offline after first load. | [`guidon-app/src/`](guidon-app/src/) + service worker |
-| **Single file** | [`releases/v1.4.7/GUIDON-1.4.7-standalone.html`](releases/v1.4.7/) — open from disk, no server, no network, no install. | same source, build variant |
+| **Single file** | `GUIDON-X.Y.Z-standalone.html` on the [releases page](https://github.com/CosmicGrub/The-Guidon/releases/latest) — open from disk, no server, no network, no install. | same source, build variant |
 | **Linux** | From the next release: `GUIDON-X.Y.Z-linux-x86_64.AppImage` (any 64-bit distro), `.deb` (Ubuntu/Debian/Mint) and `.rpm` (Fedora/openSUSE) on the [releases page](https://github.com/CosmicGrub/The-Guidon/releases). Needs WebKitGTK 4.1 (Ubuntu 22.04+, Debian 12+, Fedora 37+). | [`guidon-app/src-tauri/`](guidon-app/src-tauri/) + `tauri.linux.conf.json` |
 | **iPhone / iPad** | Open the hosted app in Safari → Share → Add to Home Screen. Works offline after first load. A sideloadable native build comes later. | web fork |
 | Mac | Universal `.dmg` on the releases page (ad-hoc signed; first open needs Open Anyway). | [`guidon-app/src-tauri/`](guidon-app/src-tauri/) |
@@ -59,7 +59,8 @@ section shows how old each policy area is and who to confirm it with, because
 Tested on every change against the owner's own phones (Galaxy Z Fold5 cover and inner screen, iPhone 17 Pro Max): [`guidon-app/docs/device-test-plan.md`](guidon-app/docs/device-test-plan.md).
 
 All forks are the same app from the same `src/index.html` — one content fix
-lands everywhere on the next build. Checksums: [`releases/v1.4.7/SHA256SUMS.txt`](releases/v1.4.7/SHA256SUMS.txt).
+lands everywhere on the next build. Checksums: the [releases page](https://github.com/CosmicGrub/The-Guidon/releases/latest) shows a SHA-256
+for every file.
 
 ## Repository layout
 
@@ -67,7 +68,8 @@ lands everywhere on the next build. Checksums: [`releases/v1.4.7/SHA256SUMS.txt`
 |---|---|
 | [`guidon-app/`](guidon-app/) | Source and build. Start at its README. |
 | [`GUIDON files/`](GUIDON%20files/) | Canonical project docs: masterfile (session-by-session history and reasoning), changelog, machine-readable state, deploy guide, design system. |
-| [`releases/`](releases/) | Versioned, checksummed artifacts for every platform fork. |
+| [GitHub releases](https://github.com/CosmicGrub/The-Guidon/releases) | Versioned builds for every platform fork (not stored in the repository). |
+| [`releases/v1.4.7/`](releases/v1.4.7/) | The last portable (no-install) Windows build, kept because newer releases do not include one. |
 
 ## Quick start
 

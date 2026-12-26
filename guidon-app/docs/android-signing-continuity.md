@@ -13,7 +13,7 @@ The canonical signer was independently recovered from the owner-supplied pre-wor
 
 The following pre-work artifacts were verified to carry that exact same signer certificate:
 
-1. `GUIDON-1.4.7-release.apk`
+1. `GUIDON-1.4.7-release.apk` (removed from the tree in December 2026; `git show 35260c2:releases/v1.4.7/GUIDON-1.4.7-release.apk > GUIDON-1.4.7-release.apk` recovers it)
 2. `GUIDON-1.9.0-android.apk`
 3. `GUIDON-1.9.0-android.aab`
 
