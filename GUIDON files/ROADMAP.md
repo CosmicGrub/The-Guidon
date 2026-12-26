@@ -494,18 +494,22 @@ Closed by the December wave: the Study Rooms seat takeover (B8, close code
 reject frame); UX audit A1-A8 (#299, #301); the AR 710-2 to AR 710-4 pass
 (#302), with DD Form 1750 re-cited to the form itself and AR 710-4 (the
 Army Publishing Directorate lists no prescribing directive for it); the flow
-audit and the 344px Readiness heatmap overlap (#303, #306).
+audit and the 344px Readiness heatmap overlap (#303, #306). Also closed: AUDIT-2026-09 decision 16, Team Training
+group runs no longer land in the device owner's personal attempt record.
 
 - **iOS/WebKit ratchet** (`tools/ios-webkit-baseline.json`): DONE 2026-12-26, the
   list is empty. The 96px rails (600-799px and Fold5) keep 32px pin stars (A5).
-- **Rights records** for `creed-night-stalker`, `creed-combat-medic` and
-  `creed-cadet` (AUDIT-2026-09 decision 6). Checked 2026-12-18: public
-  copies (AUSA, AMEDD Regiment, ROTC battalion pages) name no author, so no
-  basis could be verified. Needs the owner or the issuing unit.
-- **373 frozen scenario choices** whose feedback does not fit the choice
-  (`tools/fixtures/scenario-feedback-match-baseline.json`), plus the
+- **Three creeds held for rights**: `creed-night-stalker`, `creed-combat-medic`
+  and `creed-cadet` (AUDIT-2026-09 decision 6). Public copies (AUSA, AMEDD
+  Regiment, ROTC battalion pages) name no author, so on 2026-12-26, with the
+  owner's approval, they were taken out of the app. One comes back only with a
+  complete rights record (`tools/test-spirit-of-the-cav.mjs` holds that).
+- **Frozen scenario choices** whose feedback does not fit the choice
+  (`tools/fixtures/scenario-feedback-match-baseline.json`, 373 at the start).
+  Being redrafted in batches of about 50 for an owner or subject-matter
+  spot-check (December 2026); the fixture's length is the live count. Plus the
   v1.18.1 content follow-ups (counseling cadence wording, `doc-promotions`
-  SGT TIS/TIG, `sgb-l1` quote). Need a subject-matter read.
+  SGT TIS/TIG, `sgb-l1` quote).
 - **Contrast leftovers** (v1.18.0): 117 raw accent-colour texts, SVG chart
   text unmeasured. (Focus rings and input borders reach 3:1 in all 30 themes
   since PR #312.)
