@@ -82,7 +82,7 @@
 import { createServer } from "node:http";
 import { createServer as createHttpsServer } from "node:https";
 import { createHash, timingSafeEqual } from "node:crypto";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, writeFile, rename } from "node:fs/promises";
 import { networkInterfaces } from "node:os";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -180,11 +180,17 @@ export async function startRoomServer(opts = {}) {
     if (evTimer) return;
     evTimer = setTimeout(() => { evTimer = null; writeEvidence(); }, 200);
   }
+  let evSeq = 0;
   async function writeEvidence() {
     if (!opts.evidence) return;
     evidence.writtenAt = new Date().toISOString();
     evidence.stats = { ...stats, uptimeMs: Date.now() - startedAt };
-    try { await writeFile(opts.evidence, JSON.stringify(evidence, null, 2) + "\n", "utf8"); } catch (e) { say("evidence write failed: " + e.message); }
+    // Write to a scratch file and rename it into place: writeFile truncates
+    // first, so a reader arriving mid-write (test-room-server reads it right
+    // after the host closes) saw an empty file, "Unexpected end of JSON input".
+    // rename() on one filesystem swaps the whole file in at once.
+    const tmp = opts.evidence + "." + process.pid + "." + (++evSeq) + ".tmp";
+    try { await writeFile(tmp, JSON.stringify(evidence, null, 2) + "\n", "utf8"); await rename(tmp, opts.evidence); } catch (e) { say("evidence write failed: " + e.message); }
   }
   function holdsSeat(room, frame) {
     const held = room.tokens.get(frame.from);

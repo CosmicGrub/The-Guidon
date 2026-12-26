@@ -497,9 +497,8 @@ Army Publishing Directorate lists no prescribing directive for it); the flow
 audit and the 344px Readiness heatmap overlap (#303, #306). Also closed: AUDIT-2026-09 decision 16, Team Training
 group runs no longer land in the device owner's personal attempt record.
 
-- **iOS/WebKit ratchet** (`tools/ios-webkit-baseline.json`): one entry left
-  on purpose, the iPad pin star (32x48, AUDIT-2026-09 decision 19 and UX
-  audit A5, which keeps pin stars on 600-799px and Fold5 rails).
+- **iOS/WebKit ratchet** (`tools/ios-webkit-baseline.json`): DONE 2026-12-26, the
+  list is empty. The 96px rails (600-799px and Fold5) keep 32px pin stars (A5).
 - **Three creeds held for rights**: `creed-night-stalker`, `creed-combat-medic`
   and `creed-cadet` (AUDIT-2026-09 decision 6). Public copies (AUSA, AMEDD
   Regiment, ROTC battalion pages) name no author, so on 2026-12-26, with the
@@ -511,16 +510,13 @@ group runs no longer land in the device owner's personal attempt record.
   spot-check (December 2026); the fixture's length is the live count. Plus the
   v1.18.1 content follow-ups (counseling cadence wording, `doc-promotions`
   SGT TIS/TIG, `sgb-l1` quote).
-- **Contrast leftovers** (v1.18.0): 117 raw accent-colour texts, SVG chart
-  text unmeasured. (Focus rings and input borders reach 3:1 in all 30 themes
-  since PR #312.)
 - **ESP32 deck picker** never tried on the physical handheld.
 
 ## 3j. iPhone (2026-12-23): what is done, what only the phone can prove, what a native app needs
 
 The iPhone version is the Home Screen web app. The start-up, file-saving, PDF, launch-image and status-bar work is in CHANGELOG "Unreleased"; `tools/test-ios-home-screen.mjs` guards it with stand-ins for the two things a test browser lacks (the Home Screen flag and the share sheet).
 
-**By hand on the owner's iPhone 17 Pro Max, from the Home Screen icon:** (1) Export backup opens the share sheet, Save to Files works, and GUIDON is still there afterwards; (2) Library, any publication, Original PDF opens every page in the app chosen; (3) a cold start shows the guidon on dark, not a blank screen (export a backup, then remove and re-add the icon first: iOS reads the icon and launch images only when it is added, and removing it can delete progress); (4) on Field Manual the clock and battery are readable; (5) a "Print / Save as PDF" button opens the print sheet. Item 5 is untested: old reports say iOS ignores printing from Home Screen apps, nothing current confirms it, and nothing was changed.
+**By hand on the owner's iPhone 17 Pro Max, from the Home Screen icon:** (1) Export backup opens the share sheet, Save to Files works, and GUIDON is still there afterwards; (2) Library, any publication, Original PDF opens every page in the app chosen; (3) a cold start shows the guidon on dark, not a blank screen (export a backup, then remove and re-add the icon first: iOS reads the icon and launch images only when it is added, and removing it can delete progress); (4) on Field Manual the clock and battery are readable; (5) a "Print / Save as PDF" button opens the print sheet; (6) held sideways, the side menu is clear of the Dynamic Island; (7) after an update is published, reopening the app from its icon offers "Update now". Item 5 is untested: old reports say iOS ignores printing from Home Screen apps, nothing current confirms it, and nothing was changed.
 
 **A native iPhone app.** `ios/App` already builds and runs in the Simulator on every change. Installing it on a phone needs Apple signing, which only the owner can set up:
 - *Apple Developer Program*, 99 USD a year: a signed build could then come from the existing GitHub Mac runners and reach the phone through TestFlight. Still to build: a signed release lane, with the certificate and App Store Connect key kept as repository secrets (the repo holds none today, by design, so that is an owner decision).
@@ -550,7 +546,7 @@ Small, real items — not urgent, not forgotten.
 - **`GUIDON_MASTERFILE.md` and `GUIDON_PROJECT_MAP.md` numbers drift between updates** — both documents say so about themselves. Prefer deriving a figure live (`tools/declared-routes.mjs`, or a direct seed query) over trusting a hand-written count in either document, this one included, if the figure matters for a real decision.
 - **Dependabot alerts and security updates are disabled repo-wide** (confirmed round 8, `gh api repos/.../security_and_analysis`) — the repo is public, so this costs nothing to enable, but it's a GitHub repo setting, not code, so it falls under the same standing exclusion as other repo-security-settings recommendations (§4 above): flagged for the user, never auto-toggled. This is *why* the `@xmldom/xmldom` advisory below sat unnoticed — a transitive dev-only advisory that never generated a scheduled-bump PR because it's a security-triggered update and those are off.
 - **`@xmldom/xmldom` 0.9.10→0.9.12** (dev-only, via `@capacitor/cli`→`plist`) — APPLIED round 9, lockfile-only bump (`plist` already allows `^0.9.10`, so no `package.json` change was needed). Re-checked before applying because this bullet's own prior wording ("zero-risk... low urgency") undersold it: the resolved 0.9.10 sits inside the vulnerable range of *multiple separate high-severity* GHSA advisories, not just the one medium-severity GHSA-6gmq-8vp8-gcm6 originally cited here — e.g. GHSA-w2rr-34g9-rvrj and GHSA-4w3w-2rp5-g8jm (both `>=0.9.0 <=0.9.10`, fixed in 0.9.11) and GHSA-c7q8-3ch8-vqpv (`>=0.9.0 <=0.9.11`, fixed only in 0.9.12) — confirmed live against the GitHub Advisory Database. `npm audit` never surfaced any of this (its advisory data doesn't cover these IDs for this package), which is the real severity that finally prompted applying the bump rather than continuing to defer it. Still dev-only and likely-unreachable in practice (this repo has no `ios:` scripts, never runs `cap add ios`), but "low risk to this repo" and "low severity" are different claims — only the first one was ever true.
-- **Two content claims flagged in round 8's content-accuracy pass but deliberately NOT auto-corrected**, both near/past the auditing model's own knowledge-cutoff confidence range: `doc-abcp-1`/`doc-abcp-2`'s claimed 7 July 2026 WHtR (waist-to-height ratio) body-composition standard replacing the tape test (specific date/directive/"no sex adjustment" detail unconfirmed), and an unnamed "BRS overview" entry's claimed continuation-pay eligibility window shift (8–12 years → 7–12 years, "as of 1 Jan 2026"). Worth a human subject-matter re-check next time either policy area comes up — do not treat silence here as confirmation either claim is correct.
+- ~~**Two content claims flagged in round 8** (WHtR body composition, BRS continuation pay window)~~ - rechecked 2026-12-26 against Army Directive 2026-13, the Army's 7 July 2026 WHtR article, MILPER 25-329 and the Nov 2026 reports of the 2027 window: `doc-abcp-1`/`doc-abcp-2` and the BRS cards already state them correctly (WHtR under 0.55, one standard; 7-12 years in 2026, 7-10 years from 1 Jan 2027). Closed.
 
 **Cleared 2026-09-14** (all four items below were verified fixed or already-fixed and removed from this list in the same pass):
 - ~~This file's version line/table gap between round 8 and round 9~~ — backfilled into §1's table above (v1.6.0, v1.7.0, GUIDON Flashcard OS, ACFT/AFT module scoping, the Rapid Fire steal mechanic, and the doctrine confidence-field backfill all now have real rows).

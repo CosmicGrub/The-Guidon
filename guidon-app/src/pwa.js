@@ -98,6 +98,7 @@ window.G = window.G || {};
 
     navigator.serviceWorker.register("sw.js").then((reg) => {
       state.swRegFailed = false;
+      watchForUpdates(reg);
       if (reg.waiting && navigator.serviceWorker.controller) {
         state.swWaiting = reg.waiting;
         announceUpdate();
@@ -138,8 +139,43 @@ window.G = window.G || {};
     });
   }
 
+  /* A browser asks for a newer version only when a page LOADS. A Home Screen
+     app is not reloaded when it is reopened from its icon: iOS brings back the
+     page it froze, for days on end, so it never asked and never updated. Ask on
+     the way back in, at most once an hour. The register() above asked for the
+     load itself. A lost signal just waits for the next return. */
+  const UPDATE_CHECK_MS = 60 * 60 * 1000;
+  function watchForUpdates(reg) {
+    let last = Date.now();
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState !== "visible") return;
+      const now = Date.now();
+      // now < last: the device clock was set back; ask rather than wait it out.
+      if (now >= last && now - last < UPDATE_CHECK_MS) return;
+      last = now;
+      if (state.swWaiting) { announceUpdate(); return; }
+      Promise.resolve(reg.update()).catch(() => {});
+    });
+  }
+
+  /* Stays until answered: the old five-second message sent the reader to look
+     for a button on another screen, and was easy to miss altogether. Never
+     reloads by itself, so nobody is moved off what they are doing. */
   function announceUpdate() {
-    if (util.toast) util.toast("A newer version of GUIDON is ready — open Share & Install to load it.", 5000);
+    if (document.querySelector(".pwa-update")) return;
+    const bar = el("div.pwa-update", { role: "status" });
+    bar.appendChild(el("p", { text: "A newer version of GUIDON is ready. Your saved progress is kept." }));
+    const now = el("button.btn.sm.primary", { type: "button", text: "Update now" });
+    now.addEventListener("click", () => {
+      now.disabled = true;
+      now.textContent = "Updating…";
+      if (!applyUpdate()) bar.remove();
+    });
+    const later = el("button.btn.sm.ghost", { type: "button", text: "Later" });
+    later.addEventListener("click", () => bar.remove());
+    bar.appendChild(now);
+    bar.appendChild(later);
+    document.body.appendChild(bar);
   }
 
   function applyUpdate() {
