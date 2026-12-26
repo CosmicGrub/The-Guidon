@@ -522,6 +522,17 @@ the same change that fixes it. As of 2026-12-18, a fix for each line marked
   Readiness "All Categories" heatmap's column headers overlap at 344px.
 - **ESP32 deck picker** never tried on the physical handheld.
 
+## 3j. iPhone (2026-12-23): what is done, what only the phone can prove, what a native app needs
+
+The iPhone version is the Home Screen web app. The start-up, file-saving, PDF, launch-image and status-bar work is in CHANGELOG "Unreleased"; `tools/test-ios-home-screen.mjs` guards it with stand-ins for the two things a test browser lacks (the Home Screen flag and the share sheet).
+
+**By hand on the owner's iPhone 17 Pro Max, from the Home Screen icon:** (1) Export backup opens the share sheet, Save to Files works, and GUIDON is still there afterwards; (2) Library, any publication, Original PDF opens every page in the app chosen; (3) a cold start shows the guidon on dark, not a blank screen (export a backup, then remove and re-add the icon first: iOS reads the icon and launch images only when it is added, and removing it can delete progress); (4) on Field Manual the clock and battery are readable; (5) a "Print / Save as PDF" button opens the print sheet. Item 5 is untested: old reports say iOS ignores printing from Home Screen apps, nothing current confirms it, and nothing was changed.
+
+**A native iPhone app.** `ios/App` already builds and runs in the Simulator on every change. Installing it on a phone needs Apple signing, which only the owner can set up:
+- *Apple Developer Program*, 99 USD a year: a signed build could then come from the existing GitHub Mac runners and reach the phone through TestFlight. Still to build: a signed release lane, with the certificate and App Store Connect key kept as repository secrets (the repo holds none today, by design, so that is an owner decision).
+- *Free Apple Account*: Xcode on a Mac can install it on the owner's own phone, but the profile expires after 7 days and it must be reinstalled.
+- What it would add over the Home Screen app: storage iOS does not clear when the app goes unused, Face ID lock, vibration and scheduled reminders. Not speed: it runs the same page in the same engine.
+
 ## 4. Deliberately not built — and why
 
 Not gaps. Each of these was scoped, considered, and declined on its own merits. Revisit only if the stated condition changes.
