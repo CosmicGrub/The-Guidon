@@ -62,9 +62,10 @@
  *     not-host) - a refused host must not get a 1 s window to inject
  *     end/kick frames before its TCP socket is destroyed
  *   - one host per room: a second role=host socket while the first is
- *     alive is closed 4002; a peer in a room with no host gets nothing
- *     (dropped no-host); when the host socket closes, every peer is closed
- *     4000 "host-left"
+ *     alive is closed 4002; a peer's first frame in a room with no host
+ *     closes it 4007 "no such room" (dropped no-host), so a wrong code is
+ *     told apart from a full room; when the host socket closes, every peer
+ *     is closed 4000 "host-left"
  *   - the relayed text is the ORIGINAL text, byte for byte
  *   - liveness of the SOCKET (not the seat - that is the app's heartbeat):
  *     a socket silent for --ping-ms (15 s) gets an RFC 6455 ping; after
@@ -81,7 +82,7 @@
 import { createServer } from "node:http";
 import { createServer as createHttpsServer } from "node:https";
 import { createHash, timingSafeEqual } from "node:crypto";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, writeFile, rename } from "node:fs/promises";
 import { networkInterfaces } from "node:os";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -179,11 +180,17 @@ export async function startRoomServer(opts = {}) {
     if (evTimer) return;
     evTimer = setTimeout(() => { evTimer = null; writeEvidence(); }, 200);
   }
+  let evSeq = 0;
   async function writeEvidence() {
     if (!opts.evidence) return;
     evidence.writtenAt = new Date().toISOString();
     evidence.stats = { ...stats, uptimeMs: Date.now() - startedAt };
-    try { await writeFile(opts.evidence, JSON.stringify(evidence, null, 2) + "\n", "utf8"); } catch (e) { say("evidence write failed: " + e.message); }
+    // Write to a scratch file and rename it into place: writeFile truncates
+    // first, so a reader arriving mid-write (test-room-server reads it right
+    // after the host closes) saw an empty file, "Unexpected end of JSON input".
+    // rename() on one filesystem swaps the whole file in at once.
+    const tmp = opts.evidence + "." + process.pid + "." + (++evSeq) + ".tmp";
+    try { await writeFile(tmp, JSON.stringify(evidence, null, 2) + "\n", "utf8"); await rename(tmp, opts.evidence); } catch (e) { say("evidence write failed: " + e.message); }
   }
   function holdsSeat(room, frame) {
     const held = room.tokens.get(frame.from);
@@ -242,6 +249,12 @@ export async function startRoomServer(opts = {}) {
     if (frame.room !== conn.room) return drop(conn, "room");
     const room = roomOf(conn.room);
     if (conn.fp == null) {
+      if (conn.role !== "host" && (!room.host || room.host.dead)) {
+        /* No host has this code: a wrong code, or a room already closed.
+           Say so (4007) instead of leaving the socket open in silence. */
+        closeConn(conn, 4007, "no such room");
+        return drop(conn, "no-host");
+      }
       const prev = conn.role === "host" ? (room.host && room.host !== conn && room.host.fp === frame.from ? room.host : null) : room.peers.get(frame.from);
       if (prev && prev !== conn && !prev.dead) {
         if (conn.role !== "host" && !prev.closeSent && !holdsSeat(room, frame)) {
