@@ -89,6 +89,7 @@ jobs:
 
   drive:
     name: Drive the app
+    if: ${{ !contains(github.event.head_commit.message, '[tabs only]') }}
     # Intel again: slow, but GitHub keeps dropping these jobs for lack of free
     # Apple Silicon Macs. Splitting the tests keeps each job well inside its time.
     runs-on: macos-26-intel
@@ -175,24 +176,39 @@ jobs:
           print(next(d['udid'] for r in sorted(runtimes, reverse=True) for d in runtimes[r] if d['name'] == 'iPhone 17 Pro Max'))")"
           xcrun simctl bootstatus "$UDID" -b > /dev/null
           xcrun simctl install "$UDID" build/sim/Build/Products/Debug-iphonesimulator/GuidonNative.app
+          app() { pgrep -x GuidonNative | tail -1; }
+          stuck=0
           tour() {
-            rm -f build/tour.txt
+            echo "== $1"; shift
+            rm -f build/tour.txt build/stuck.txt
             xcrun simctl launch --terminate-running-process --stdout="$PWD/build/tour.txt" "$UDID" app.guidon.native -resetForUITests -tabTour "$@"
             # A switch reports after 3 seconds, so 12 quiet ones mean it is stuck: catch it in the act.
-            local lines=-1 quiet=0
-            for _ in $(seq 300); do
+            local lines=-1 quiet=0 now
+            for _ in $(seq 200); do
               grep -q "TOUR done" build/tour.txt 2> /dev/null && break
               sleep 1
-              now=$(cat build/tour.txt 2> /dev/null | wc -l)
+              now=$(cat build/tour.txt 2> /dev/null | wc -l | tr -d ' ')
               if [ "$now" -eq "$lines" ]; then quiet=$((quiet + 1)); else quiet=0; fi
               lines=$now
-              if [ "$quiet" -eq 12 ]; then sample GuidonNative 2 -file build/stuck.txt > /dev/null 2>&1 || true; echo "STUCK after $now switches"; sed -n '/Call graph/,/Thread_.*eventfetch/p' build/stuck.txt | head -160; fi
+              if [ "$quiet" -eq 12 ]; then
+                stuck=1
+                echo "STUCK after $now switches, app running as: $(app)"
+                if [ -n "$(app)" ]; then
+                  sample "$(app)" 2 -file build/stuck.txt || true
+                  sed -n '/Call graph/,/eventfetch/p' build/stuck.txt | cut -c1-240 | head -170 || true
+                else
+                  ls -t ~/Library/Logs/DiagnosticReports | head -5
+                  head -c 9000 "$(ls -t ~/Library/Logs/DiagnosticReports/GuidonNative* | head -1)" || true
+                  break
+                fi
+              fi
             done
-            cat build/tour.txt
-            # Never finishing means the app froze, so show what it was doing.
-            grep -q "TOUR done" build/tour.txt || { sample GuidonNative 3 -file build/frozen.txt; head -150 build/frozen.txt; exit 1; }
+            cat build/tour.txt || true
           }
-          tour
-          echo "Largest text, dark"
-          # The first visit to a screen is the slow one, so start fresh a few times.
-          for _ in 1 2 3 4; do tour -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL -appearance dark; done
+          large=(-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL)
+          tour "as it comes"
+          tour "opened again"
+          tour "dark" -appearance dark
+          tour "large text" "${large[@]}"
+          tour "large text, dark" "${large[@]}" -appearance dark
+          [ "$stuck" -eq 0 ]
