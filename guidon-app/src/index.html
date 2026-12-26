@@ -10009,7 +10009,9 @@ window.G = window.G || {};
       if (state._progressCache && state._progressCacheTs && (now - state._progressCacheTs) < 5000) {
         return state._progressCache;
       }
-      const attempts = (await db.allAttempts()) || [];
+      // Group (collective) runs logged before audit decision 16 stay in the
+      // backup file but no longer count toward personal progress.
+      const attempts = ((await db.allAttempts()) || []).filter((a) => !(a && a.mode === "collective"));
       const scenarios = this.scenarios();
       // best attempt (by total) per scenario
       const best = new Map();
@@ -11487,7 +11489,10 @@ window.G = window.G || {};
   // drew: a decision node with two or more choices opens a timed discussion
   // that locks the choices until the team is ready, then a "Commit team
   // answer" step; a node with one choice is a plain Continue; the AAR is the
-  // "Collective AAR" panel; the attempt is logged with mode "collective".
+  // "Collective AAR" panel. A collective run is the GROUP's result, so it is
+  // not written to the device owner's personal attempt log (audit decision
+  // 16): the team's numbers go back to the caller through reportExit(), and
+  // Team Training keeps them in its own team:results:v1 rows.
   //
   // Not shared with the solo path on purpose, because the wrapper behaved
   // differently and a refactor must not change what a Soldier gets: a
@@ -11558,13 +11563,6 @@ window.G = window.G || {};
   async function finishCollective(sess, node) {
     if (sess.finished) return;
     sess.finished = true;
-    try {
-      await store.recordAttempt({
-        scenarioId: sess.sc.id, title: sess.sc.title, mode: "collective",
-        score: Object.assign({}, sess.score), total: collectiveSum(sess.score), choices: sess.choices,
-        outcomeNode: sess.nodeId,
-      });
-    } catch (e) { /* the AAR still shows; the attempt just was not logged */ }
     util.clear(sess.container);
     sess.container.appendChild(collectiveHeader(sess));
     const p = el("div.panel.collective-outcome");
