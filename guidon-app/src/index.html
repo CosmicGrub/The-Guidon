@@ -5125,15 +5125,19 @@ html.reduce-motion .nav-drawer, html[data-motion="minimal"] .nav-drawer { transi
    earlier than before - cosmetic extra rail width, not a functional
    change, and the smaller real cost than leaving
    Tab-portrait stuck on this compact tier. ---- */
+/* A phone held sideways: the rail runs down the edge where an iPhone's Dynamic
+   Island sits, so every rail below is wider by that inset and pads it off.
+   The bottom rail and the top bar already did; the side rails did not, and the
+   menu was drawn under the camera. Zero on a screen with no cutout. */
 @media (min-width: 600px) and (max-width: 799px) {
   #app {
-    grid-template-columns: 96px 1fr;
+    grid-template-columns: calc(96px + env(safe-area-inset-left, 0px)) 1fr;
     grid-template-rows: auto 1fr;
     grid-template-areas: "top top" "nav main";
   }
   .nav {
     flex-direction: column; align-items: stretch;
-    gap: 2px; padding: 12px 6px;
+    gap: 2px; padding: 12px 6px; padding-left: calc(6px + env(safe-area-inset-left, 0px));
     padding-bottom: max(12px, env(safe-area-inset-bottom));
     overflow-x: hidden; overflow-y: auto;
     border-top: none; border-right: 1px solid var(--line);
@@ -5169,13 +5173,13 @@ html.reduce-motion .nav-drawer, html[data-motion="minimal"] .nav-drawer { transi
 /* ---- Desktop: fixed left side-rail (≥ 800px) ---- */
 @media (min-width: 800px) {
   #app {
-    grid-template-columns: 208px 1fr;
+    grid-template-columns: calc(208px + env(safe-area-inset-left, 0px)) 1fr;
     grid-template-rows: auto 1fr;
     grid-template-areas: "top top" "nav main";
   }
   .nav {
     flex-direction: column; align-items: stretch;
-    gap: 2px; padding: 12px 10px;
+    gap: 2px; padding: 12px 10px; padding-left: calc(10px + env(safe-area-inset-left, 0px));
     overflow-x: hidden; overflow-y: auto;
     border-top: none; border-right: 1px solid var(--line);
   }
@@ -5221,13 +5225,13 @@ html.reduce-motion .nav-drawer, html[data-motion="minimal"] .nav-drawer { transi
    it. If the compact-rail styling above changes, mirror the change here. */
 @media (min-width: 800px) {
   html.device-fold-narrow #app {
-    grid-template-columns: 96px 1fr;
+    grid-template-columns: calc(96px + env(safe-area-inset-left, 0px)) 1fr;
     grid-template-rows: auto 1fr;
     grid-template-areas: "top top" "nav main";
   }
   html.device-fold-narrow .nav {
     flex-direction: column; align-items: stretch;
-    gap: 2px; padding: 12px 6px;
+    gap: 2px; padding: 12px 6px; padding-left: calc(6px + env(safe-area-inset-left, 0px));
     padding-bottom: max(12px, env(safe-area-inset-bottom));
     overflow-x: hidden; overflow-y: auto;
     border-top: none; border-right: 1px solid var(--line);
@@ -5289,13 +5293,13 @@ html.reduce-motion .nav-drawer, html[data-motion="minimal"] .nav-drawer { transi
    >=800px-scoped copy above), not a new maintenance pattern. */
 @media (max-width: 599px) and (orientation: landscape) {
   #app {
-    grid-template-columns: 96px 1fr;
+    grid-template-columns: calc(96px + env(safe-area-inset-left, 0px)) 1fr;
     grid-template-rows: auto 1fr;
     grid-template-areas: "top top" "nav main";
   }
   .nav {
     flex-direction: column; align-items: stretch;
-    gap: 2px; padding: 12px 6px;
+    gap: 2px; padding: 12px 6px; padding-left: calc(6px + env(safe-area-inset-left, 0px));
     padding-bottom: max(12px, env(safe-area-inset-bottom));
     overflow-x: hidden; overflow-y: auto;
     border-top: none; border-right: 1px solid var(--line);
@@ -5356,7 +5360,7 @@ html.reduce-motion .nav-drawer, html[data-motion="minimal"] .nav-drawer { transi
    raises rather than removes their shared limit, on purpose (PC/desktop
    intuitivism pass, Tier 1(a)). */
 @media (min-width: 800px) {
-  html.board-drill-active #app { grid-template-columns: 96px 1fr; }
+  html.board-drill-active #app { grid-template-columns: calc(96px + env(safe-area-inset-left, 0px)) 1fr; }
   html.board-drill-active .nav :is(button, a) { font-size: 0; padding-top: 10px; padding-bottom: 10px; }
   html.board-drill-active .nav .ico { font-size: 1.25rem; }
   /* UX audit 2026-12 A5: the group headers used to drop to font-size 0
@@ -6513,6 +6517,35 @@ html[data-content-density="dense"] .readiness-val { font-size: 1.25rem; }
 @media (pointer: coarse) {
   input[type="checkbox"]:has(+ label[for]) { width: 24px; height: 24px; flex: 0 0 24px; }
 }
+/* Touch height for the last controls under 44px on a phone: a disclosure line
+   (Develop, Profile, Team) was as thin as its text, a one-line scenario answer
+   38px, and a slider only as thick as its 6px track. The track keeps its look; the slider's box grows. */
+@media (pointer: coarse) {
+  .main summary { min-height: 44px; box-sizing: border-box; padding-top: max(4px, calc(22px - .75em)); padding-bottom: max(4px, calc(22px - .75em)); }
+  .choice { min-height: 48px; } /* scenario answers: the list above names .choice-btn only */
+  .btn, .mb-cat-chip { min-width: 44px; }
+  input.promo-range[type="range"] { height: 44px; margin: 0; border: 0; background: linear-gradient(var(--field-border), var(--field-border)) center / 100% 6px no-repeat; }
+}
+/* The same star at the top of a page (Board, Doctrine, Creeds, Recitation). */
+@media (pointer: coarse) { .main .nav-pin-btn { width: 44px !important; min-width: 44px !important; } }
+/* The pin star beside a labelled side-rail link: 44px wide on a touchscreen,
+   taking the room from the link's own padding, not from its words. The narrow
+   96px rails keep 32px (UX audit 2026-12 A5). */
+@media (min-width: 800px) and (pointer: coarse) {
+  html:not(.device-fold-narrow):not(.board-drill-active) .nav .nav-pin-btn { width: 44px !important; min-width: 44px !important; }
+  html:not(.device-fold-narrow):not(.board-drill-active) .nav .nav-item-row > a[data-hash] { padding-left: 8px; padding-right: 0; gap: 8px; }
+}
+/* "A newer version is ready" (js/pwa.js): stays until answered. Kept out of a
+   board drill, where it would sit on the answer buttons. */
+.pwa-update {
+  position: fixed; z-index: 49; left: 50%; transform: translateX(-50%); bottom: calc(84px + env(safe-area-inset-bottom));
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; box-sizing: border-box; width: min(520px, calc(100% - 24px)); padding: 10px 14px;
+  background: var(--panel); color: var(--text); border: 1px solid var(--line); border-left: 3px solid var(--amber); border-radius: var(--radius-sm); box-shadow: 0 6px 24px rgba(0,0,0,.35);
+}
+.pwa-update p { margin: 0; flex: 1 1 180px; }
+@media (min-width: 600px) { .pwa-update { bottom: calc(16px + env(safe-area-inset-bottom)); } }
+html.board-drill-active .pwa-update, html.qz-theater .pwa-update { display: none; }
+@media print { .pwa-update { display: none !important; } }
 /* iOS zooms the whole page when a form control under 16px takes focus
    (AUDIT-2026-09 decision 19; tools/ios-webkit-baseline.json). Text-like
    inputs, selects and textareas get at least 16px on touch screens and on
