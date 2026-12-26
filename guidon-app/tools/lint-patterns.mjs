@@ -75,7 +75,14 @@ console.log("lint-patterns: static regression guard for repeat bug shapes and re
     // cleanup - main had drifted to 119 and the Forms fix moved .example-chip
     // and .copybtn from var(--cyan) to var(--ink-cyan), so the ratchet now
     // sits exactly on the audited count.
-    const BASELINE = 112; // 117 as of 2026-09-12; 5 fewer after the contrast tab walk moved text that failed 4.5:1 behind tabs to --ink-* (nav overhaul
+    // 2026-12-26 (roadmap 3h "contrast leftovers"): all 112 remaining raw
+    // accents moved to their --ink-* token, so the baseline is now ZERO and
+    // any new one fails. Why the swap is safe now when the note above says
+    // it was not: measured in all 30 themes, every --ink-* token is at least
+    // 4.63:1 on --bg, --bg-2, --panel and --panel-2, while the raw accents
+    // drop as low as 2.58:1 (--red on --panel-2 in harbor-mid) - they passed
+    // the sweep only because of where each one happened to be drawn.
+    const BASELINE = 0; // was 112: 117 as of 2026-09-12; 5 fewer after the contrast tab walk moved text that failed 4.5:1 behind tabs to --ink-* (nav overhaul
     // Milestone 2: added .nav-pin-btn.pinned and .nav-pinned-label, both
     // color:var(--amber) - the pin-toggle star's "pinned" tint and the
     // "Pinned" section's own small uppercase label, matching the same
