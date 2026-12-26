@@ -133,12 +133,37 @@ window.G = window.G || {};
     // below.
     let moiSnapshot = null;
     try { const mr = await G.db.get("kv", MOI_KEY); moiSnapshot = (mr && mr.v) || null; } catch (e) { /* offline-safe */ }
+    // G.moiImport.loadFamilies(), not a raw read of PLANS_KEY: it also folds in
+    // a plan still sitting in the older single-plan row.
     async function loadMoiFamilies() {
-      if (!G.moiImport || !G.moiImport.PLANS_KEY) return [];
-      try {
-        const r = await G.db.get("kv", G.moiImport.PLANS_KEY);
-        return (r && Array.isArray(r.v)) ? r.v : [];
-      } catch (e) { return []; }
+      try { return (G.moiImport && G.moiImport.loadFamilies) ? await G.moiImport.loadFamilies() : []; } catch (e) { return []; }
+    }
+    // A briefed date belongs to one MOI. moiBriefedFor holds that MOI's import
+    // time (the snapshot already carries it; it names no plan and no topic). A
+    // date recorded for another MOI is kept, shown as history, and not counted.
+    // A date from before this field existed was entered against whatever was
+    // attached at the time, so it is stamped with that before anything changes.
+    function briefedNow(sol) {
+      return !!sol.moiBriefed && !!moiSnapshot && sol.moiBriefedFor === moiSnapshot.importedAt;
+    }
+    function stampBriefedFor() {
+      let n = 0;
+      if (moiSnapshot) roster.forEach(function (sol) {
+        if (sol.moiBriefed && sol.moiBriefedFor === undefined) { sol.moiBriefedFor = moiSnapshot.importedAt; n++; }
+      });
+      return n;
+    }
+    if (stampBriefedFor()) await persist();
+    // The briefing reminders are stamped "leader-moi:<roster position>".
+    // fn(position) returns the position the row belongs to now, or null to drop it.
+    async function remapMoiReminders(fn) {
+      if (!G.reminders || !G.reminders.remapManaged) return;
+      await G.reminders.remapManaged(function (source) {
+        const m = /^leader-moi:(\d+)$/.exec(source);
+        if (!m) return source;
+        const to = fn(Number(m[1]));
+        return to === null ? null : "leader-moi:" + to;
+      });
     }
     let moiFamilies = await loadMoiFamilies();
     let moiPicking = false; // true while "Replace shared MOI" is mid-flow
@@ -263,14 +288,15 @@ window.G = window.G || {};
     // its own real shape, is more honest than forcing a second shape into
     // FIELDS.
     function moiHintFor(sol) {
-      const briefed = sol.moiBriefed || "";
+      const briefed = briefedNow(sol) ? sol.moiBriefed : "";
+      const earlier = sol.moiBriefed && !briefed ? " (Briefed " + sol.moiBriefed + " on an earlier MOI.)" : "";
       const due = moiSnapshot.dueDate ? parseDate(moiSnapshot.dueDate) : null;
       if (!briefed) {
-        if (!due) return "Not yet briefed.";
+        if (!due) return "Not yet briefed." + earlier;
         const since = daysSince(due);
-        return since > 0
+        return (since > 0
           ? "Not yet briefed - " + since + " day" + (since === 1 ? "" : "s") + " past the due date."
-          : "Not yet briefed. Due in " + (-since) + " day" + (since === -1 ? "" : "s") + ".";
+          : "Not yet briefed. Due in " + (-since) + " day" + (since === -1 ? "" : "s") + ".") + earlier;
       }
       let text = "Briefed " + briefed + ".";
       const bd = parseDate(briefed);
@@ -294,11 +320,7 @@ window.G = window.G || {};
       // moi-import.js's own board-date reminder already follows on Replace.
       // Best-effort and never fatal: a reminder cleanup failure must not
       // block attaching the MOI itself.
-      try {
-        if (G.reminders && G.reminders.clearManagedFor) {
-          for (let i = 0; i < roster.length; i++) await G.reminders.clearManagedFor({ source: "leader-moi:" + i });
-        }
-      } catch (e) {}
+      await remapMoiReminders(function () { return null; });
       moiSnapshot = {
         name: plan.name || "Your MOI",
         importedAt: plan.importedAt || null,
@@ -311,6 +333,14 @@ window.G = window.G || {};
       try { util.toast && util.toast("MOI attached to the roster."); } catch (e) {}
       try { if (util.announce) util.announce("MOI attached: " + moiSnapshot.name + "."); } catch (e) {}
       buildMoiPanel();
+    }
+
+    function moiWho(sol) { return (sol.rank ? sol.rank + " " : "") + (sol.name || "(unnamed)"); }
+    // A rank or name edit changes only this text. The panel is not rebuilt: the
+    // edit is committed as focus leaves the box, often for a date in this panel.
+    function refreshMoiWho(idx) {
+      const n = moiPanel.querySelector('[data-moi-who="' + idx + '"]');
+      if (n) n.textContent = moiWho(roster[idx]);
     }
 
     function buildMoiPanel() {
@@ -381,7 +411,7 @@ window.G = window.G || {};
 
       const tallyEl = el("p.hint");
       function refreshTally() {
-        const briefedCount = roster.filter((s) => s.moiBriefed).length;
+        const briefedCount = roster.filter(briefedNow).length;
         tallyEl.textContent = briefedCount + " of " + roster.length + (roster.length === 1 ? " Soldier" : " Soldiers") + " briefed";
       }
       refreshTally();
@@ -396,12 +426,12 @@ window.G = window.G || {};
         shown.forEach((entry) => {
           const sol = entry.sol, idx = entry.idx;
           const row = el("div", { "data-moi-row-idx": String(idx), style: "margin-top:8px;padding-top:8px;border-top:1px solid var(--line)" });
-          row.appendChild(el("div.k", { text: (sol.rank ? sol.rank + " " : "") + (sol.name || "(unnamed)") }));
+          row.appendChild(el("div.k", { "data-moi-who": String(idx), text: moiWho(sol) }));
           // Same per-field date-input + persist() + hint-refresh shape as
           // every FIELDS row above (grep refreshHint()/inp.addEventListener
           // there) - just for one field, across every Soldier, in one place,
           // instead of once per Soldier's own card.
-          const inp = el("input.ob-input", { type: "date", value: sol.moiBriefed || "",
+          const inp = el("input.ob-input", { type: "date", value: briefedNow(sol) ? sol.moiBriefed : "",
             "aria-label": "MOI briefed for roster entry " + (idx + 1), style: "width:100%;margin-top:4px" });
           row.appendChild(inp);
           const hintEl = el("div.hint");
@@ -410,7 +440,7 @@ window.G = window.G || {};
           row.appendChild(hintEl);
 
           const rb = el("button.btn.sm.ghost", { type: "button", text: "Remind me", style: "margin-top:6px" });
-          function refreshRemindVisibility() { rb.style.display = (sol.moiBriefed || !moiSnapshot.dueDate) ? "none" : ""; }
+          function refreshRemindVisibility() { rb.style.display = (briefedNow(sol) || !moiSnapshot.dueDate) ? "none" : ""; }
           refreshRemindVisibility();
           if (G.reminders && G.reminders.addManaged) {
             rb.addEventListener("click", async function () {
@@ -429,8 +459,13 @@ window.G = window.G || {};
           }
 
           inp.addEventListener("change", function () {
-            sol.moiBriefed = inp.value; persist();
-            if (!sol.moiBriefed) { rb.disabled = false; rb.textContent = "Remind me"; } // cleared - offer it again
+            sol.moiBriefed = inp.value;
+            if (inp.value) sol.moiBriefedFor = moiSnapshot.importedAt; else delete sol.moiBriefedFor;
+            persist();
+            // Briefed: nothing left to remind about, so the reminder and its
+            // scheduled notification go too.
+            if (sol.moiBriefed) remapMoiReminders(function (n) { return n === idx ? null : n; });
+            rb.disabled = false; rb.textContent = "Remind me"; // hidden while briefed; offered again if the date is cleared
             refreshHint(); refreshTally(); refreshRemindVisibility();
           });
           rowsWrap.appendChild(row);
@@ -459,11 +494,7 @@ window.G = window.G || {};
           "Detach the shared MOI from this roster? Each Soldier's briefed date stays exactly as recorded - only the shared MOI snapshot goes.",
           { okText: "Detach", danger: true });
         if (!yes) return;
-        try {
-          if (G.reminders && G.reminders.clearManagedFor) {
-            for (let i = 0; i < roster.length; i++) await G.reminders.clearManagedFor({ source: "leader-moi:" + i });
-          }
-        } catch (e) {}
+        await remapMoiReminders(function () { return null; });
         moiSnapshot = null; moiPicking = false;
         try { await G.db.del("kv", MOI_KEY); } catch (e) { /* offline-safe */ }
         try { util.toast && util.toast("Shared MOI detached."); } catch (e) {}
@@ -636,9 +667,9 @@ window.G = window.G || {};
           });
           return msg;
         }
-        const rankMsg = guardedField(rankIn, "roster-rank-msg-" + idx, "data-roster-rank-msg", "Type a rank such as SGT or SFC instead.", true, function (v) { sol.rank = v; persist(); buildSummary(); });
+        const rankMsg = guardedField(rankIn, "roster-rank-msg-" + idx, "data-roster-rank-msg", "Type a rank such as SGT or SFC instead.", true, function (v) { sol.rank = v; persist(); buildSummary(); refreshMoiWho(idx); });
         const mosMsg = guardedField(mosIn, "roster-mos-msg-" + idx, "data-roster-mos-msg", "Type an MOS code such as 11B instead.", true, function (v) { sol.mos = v; persist(); });
-        const nameMsg = guardedField(nameIn, "roster-name-msg-" + idx, "data-roster-name-msg", "Use initials, a callsign, or a roster number instead.", false, function (v) { sol.name = v; persist(); buildSummary(); });
+        const nameMsg = guardedField(nameIn, "roster-name-msg-" + idx, "data-roster-name-msg", "Use initials, a callsign, or a roster number instead.", false, function (v) { sol.name = v; persist(); buildSummary(); refreshMoiWho(idx); });
         head.appendChild(rankIn); head.appendChild(mosIn); head.appendChild(nameIn);
 
         const del = el("button.btn.sm.ghost", { type: "button", text: "Remove", "aria-label": "Remove roster entry " + (idx + 1), "data-visible-pos": String(visiblePos) });
@@ -646,7 +677,10 @@ window.G = window.G || {};
           const label = (sol.rank ? sol.rank + " " : "") + (sol.name || "this entry");
           const yes = await G.modal.confirm("Remove " + label + " from the roster?", { okText: "Remove", danger: true });
           if (!yes) return;
-          roster.splice(idx, 1); await persist(); buildSummary(); buildList(); buildMoiPanel();
+          roster.splice(idx, 1); await persist();
+          // Everyone below moved up one, so their briefing reminders do too.
+          await remapMoiReminders(function (n) { return n === idx ? null : (n > idx ? n - 1 : n); });
+          buildSummary(); buildList(); buildMoiPanel();
           // Deep-gap follow-up ("Screen-Reader Announcements" bucket): same
           // fix reminders.js's own row-remove handler already applies (see
           // its own "redraw() clears and rebuilds every row" comment,
@@ -793,7 +827,7 @@ window.G = window.G || {};
         "Delete all " + roster.length + " roster entries from this device? This cannot be undone.",
         { okText: "Delete all", danger: true });
       if (!yes) return;
-      roster = []; await persist(); buildSummary(); buildList(); buildMoiPanel();
+      roster = []; await persist(); await remapMoiReminders(function () { return null; }); buildSummary(); buildList(); buildMoiPanel();
     });
     controls.appendChild(addBtn); controls.appendChild(clrBtn);
 

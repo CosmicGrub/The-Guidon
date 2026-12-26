@@ -98,6 +98,15 @@ jobs:
           fi
           TAG="v${VERSION}"
 
+          # A pushed tag must be the version this tree says it is. Without this
+          # a tag on a commit whose version bump was missed would rebuild and
+          # overwrite (--clobber) the files of the older release that
+          # package.json still names.
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$GITHUB_REF_NAME" != "$TAG" ]; then
+            echo "::error::tag '$GITHUB_REF_NAME' was pushed but package.json there says '$TAG' - refusing to touch the $TAG release"
+            exit 1
+          fi
+
           # A push of .release-trigger is a statement of intent: "fan out THIS
           # version". If main's package.json has already moved on, building
           # whatever version main now names would publish something nobody

@@ -131,7 +131,8 @@
       source: [{
         pub: SRC_SONG + "; " + SRC_DIVISION,
         para: "",
-        edition: CHECKED,
+        edition: "", // web pages have no edition; checkedOn is when they were read
+        checkedOn: CHECKED,
         quoteKind: "paraphrase",
         status: "unit-tradition"
       }],

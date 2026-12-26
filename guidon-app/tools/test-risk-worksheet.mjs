@@ -119,6 +119,23 @@ resourceVal === "Small arms range (active fire)"
   : bad("Inspected Resource after template select: " + JSON.stringify(resourceVal));
 const valueRating = await page.locator('select[aria-label="Resource Value Rating"]').inputValue();
 valueRating === "3" ? ok("the template's own valueIdx (3, 'High') is pre-filled too") : bad("Resource Value Rating after template select: " + valueRating);
+// Every template, not just the first: a value past the end of the scale leaves
+// the rating select empty and prints "undefined" as the level.
+const templateCount = await tmplSel.locator("option").count();
+const badTemplates = [];
+for (let i = 1; i < templateCount; i++) {
+  const name = await tmplSel.locator("option").nth(i).textContent();
+  await tmplSel.selectOption(String(i));
+  const shown = await page.evaluate(() => {
+    const s = document.querySelector('select[aria-label="Resource Value Rating"]');
+    const stat = [...document.querySelectorAll(".stat")].find((x) => x.textContent.includes("Resource Value Rating"));
+    return { picked: s && s.selectedIndex >= 0 ? s.options[s.selectedIndex].text : null, stat: stat ? stat.querySelector(".v").textContent : null };
+  });
+  if (!shown.picked || shown.picked !== shown.stat) badTemplates.push(name + " " + JSON.stringify(shown));
+}
+templateCount > 2 && badTemplates.length === 0
+  ? ok("all " + (templateCount - 1) + " templates carry a value rating that exists on the scale")
+  : bad("templates with a value rating off the scale: " + badTemplates.join("; "));
 
 // Reset back to a blank worksheet before the write-race tests below, so
 // stray template data doesn't leak into the saved rows they assert on.

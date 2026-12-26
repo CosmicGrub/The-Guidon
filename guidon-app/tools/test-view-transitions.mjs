@@ -25,6 +25,7 @@
 import { chromium } from "playwright";
 import { serve } from "./server.mjs";
 import { dismissOnboarding } from "./dismiss-onboarding.mjs";
+import { until } from "./testkit.mjs";
 
 let fails = 0;
 const ok = (m) => console.log("  PASS  " + m);
@@ -53,9 +54,15 @@ async function open({ reducedMotion = "no-preference", init = SPY, dismiss = tru
   if (dismiss) await dismissOnboarding(page);
   return { ctx, page, noise };
 }
+// The outgoing page stays in #route until the swap runs, so "there is a heading"
+// is already true the moment the hash changes. Each render gets its own frame
+// inside #route: wait for a frame that was not there before.
 const go = async (page, hash) => {
-  await page.evaluate((h) => { location.hash = h; }, hash);
-  await page.waitForFunction((h) => location.hash === h && !!document.querySelector("#route h1, #route h2"), hash);
+  await page.evaluate((h) => { window.__oldFrame = document.querySelector("#route").firstElementChild; location.hash = h; }, hash);
+  await page.waitForFunction((h) => {
+    const f = document.querySelector("#route").firstElementChild;
+    return location.hash === h && !!f && f !== window.__oldFrame && !!f.querySelector("h1, h2");
+  }, hash, { timeout: 8000 }).catch(() => bad(`${hash}: the old page was still on screen 8 s after the route change`));
   await page.waitForTimeout(350); // longer than the 140ms cross-fade, so it has fully finished
 };
 const calls = (page) => page.evaluate(() => window.__vtCalls);
@@ -93,7 +100,7 @@ const headingInfo = (page) => page.evaluate(() => {
   // Rapid double navigation: the browser skips the first transition.
   const before = await calls(page);
   await page.evaluate(() => { location.hash = "#/creeds"; location.hash = "#/board"; });
-  await page.waitForFunction(() => location.hash === "#/board" && !!document.querySelector("#route h1, #route h2"));
+  await page.waitForFunction(() => /^Board Drill$/.test(((document.querySelector("#route h1, #route h2") || {}).textContent || "").trim()), null, { timeout: 8000 }).catch(() => bad("a rapid double navigation never showed Board Drill"));
   await page.waitForTimeout(500);
   const onBoard = await page.evaluate(() => ({ hash: location.hash, routeChildren: document.querySelector("#route").children.length, text: (document.querySelector("#route").textContent || "").trim().length }));
   (onBoard.hash === "#/board" && onBoard.routeChildren === 1 && onBoard.text > 0)
@@ -111,6 +118,56 @@ const headingInfo = (page) => page.evaluate(() => {
   noise.length === 0
     ? ok("no console errors or unhandled rejections, including after skipped cross-fades (a skipped transition rejects its ready/finished promises)")
     : bad("console noise: " + noise.slice(0, 6).join(" | "));
+  await ctx.close();
+}
+
+/* ---- 1b. what the outgoing picture holds, and what runs after the swap ---- */
+{
+  // Records how far down the page was when the browser was asked for its
+  // picture of the old page, and can hold the swap back like a slow phone.
+  const { ctx, page, noise } = await open({ init: () => {
+    window.__vtDelay = 0;
+    const real = document.startViewTransition;
+    document.startViewTransition = function (cb) {
+      window.__vtScroll = document.querySelector(".main").scrollTop;
+      return real.call(document, () => new Promise((r) => setTimeout(r, window.__vtDelay)).then(cb));
+    };
+  } });
+  await go(page, "#/drills");
+  await page.evaluate(() => { document.querySelector(".main").scrollTop = 300; });
+  const from = await page.evaluate(() => document.querySelector(".main").scrollTop);
+  await go(page, "#/creeds");
+  const sc = await page.evaluate(() => ({ old: window.__vtScroll, now: document.querySelector(".main").scrollTop }));
+  (from > 0 && sc.old === from && sc.now === 0)
+    ? ok(`leaving a page scrolled ${from}px down fades from where the reader was, and the new page starts at the top`)
+    : bad(`scroll across a cross-fade: page was at ${from}, the old picture was taken at ${sc.old}, the new page is at ${sc.now}`);
+
+  // The swap takes longer than any fixed wait a button could have guessed.
+  await page.evaluate(() => { window.__vtDelay = 700; });
+  await go(page, "#/home");
+  await page.evaluate(() => { [...document.querySelectorAll("#route button")].find((b) => b.textContent.trim() === "Board Drill").click(); });
+  const modeIs = (want) => until(page, (w) => ((([...document.querySelectorAll("#route .board-modes button")].find((b) => b.getAttribute("aria-pressed") === "true")) || {}).textContent || "").trim() === w, want, { timeout: 4000 });
+  const onReadiness = await modeIs("Readiness");
+  onReadiness ? ok("a button that opens Board Drill on Readiness lands there even when the page swap is slow") : bad("a slow page swap left Board Drill on its default tab instead of Readiness");
+
+  await go(page, "#/drills");
+  await page.evaluate(() => { document.querySelector(".topbar-search-btn").click(); });
+  const inBox = () => until(page, () => !!document.activeElement && document.activeElement.matches(".search-box input"), undefined, { timeout: 4000 });
+  (await inBox()) ? ok("the Search button puts the cursor in the search box even when the page swap is slow") : bad("a slow page swap left the cursor outside the search box");
+  await page.evaluate(() => { document.activeElement.blur(); document.querySelector(".topbar-search-btn").click(); });
+  (await inBox()) ? ok("tapping Search while already on Search goes back to the box") : bad("tapping Search while already on Search did not focus the box");
+
+  // Changing your mind mid-swap drops the hand-off instead of applying it to the wrong page.
+  await go(page, "#/home");
+  await page.evaluate(async () => {
+    [...document.querySelectorAll("#route button")].find((b) => b.textContent.trim() === "Board Drill").click();
+    await new Promise((r) => setTimeout(r, 100));
+    location.hash = "#/creeds";
+  });
+  await until(page, () => /Creeds/.test((document.querySelector("#route h2") || {}).textContent || ""), undefined, { timeout: 8000 });
+  await go(page, "#/board");
+  (await modeIs("Board Drill")) ? ok("leaving before the swap finishes cancels the hand-off - a later visit opens the normal tab") : bad("an abandoned hand-off was applied on a later visit to Board Drill");
+  noise.length === 0 ? ok("clean console with a slow page swap") : bad("console noise with a slow swap: " + noise.slice(0, 4).join(" | "));
   await ctx.close();
 }
 

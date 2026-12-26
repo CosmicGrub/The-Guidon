@@ -538,8 +538,11 @@ window.G = window.G || {};
   // more" count rather than trying to cram every row in.
   function buildWeekCells(rows, today) {
     const byDate = {};
+    // Something overdue has no column of its own in a week that starts today,
+    // so it sits in today's: this layout must not say "Nothing tracked" while
+    // the Classic list is showing an overdue item.
     rows.forEach(function (r) {
-      const iso = isoLocal(r.when);
+      const iso = r.days < 0 ? isoLocal(today) : isoLocal(r.when);
       (byDate[iso] = byDate[iso] || []).push(r);
     });
     const out = [];

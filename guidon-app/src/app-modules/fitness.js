@@ -125,7 +125,9 @@ window.G = window.G || {};
         value: String(v[key]), "aria-label": label, style: "width:100px" });
       inp.addEventListener("input", function () {
         let n = parseFloat(inp.value); if (isNaN(n)) n = 0;
-        n = Math.max(min, Math.min(max, n));
+        // Whole numbers only (a number input's step does not stop a typed or
+        // pasted 14.5), and always down: a part of a rep is not a rep.
+        n = Math.floor(Math.max(min, Math.min(max, n)));
         if (inp.value !== String(n)) inp.value = String(n);
         v[key] = n; persistDebounced(); redraw();
       });
@@ -181,12 +183,13 @@ window.G = window.G || {};
       // note on why), so each event is scored here with v.bandIndex rather
       // than routing through scoreAll()'s age-based path.
       const column = AS.columnFor(v.sex, v.standard);
-      const scores = {}, belowSixty = [];
+      const scores = {}, belowSixty = [], notEntered = [];
       let aggregate = 0;
       AS.EVENT_ORDER.forEach(function (k) {
         const pts = AS.scoreEvent(k, v.bandIndex, column, raws[k]);
         scores[k] = pts; aggregate += pts;
-        if (pts < 60) belowSixty.push(AS.EVENTS[k].short);
+        if (!AS.isEntered(k, raws[k])) notEntered.push(AS.EVENTS[k].short);
+        else if (pts < 60) belowSixty.push(AS.EVENTS[k].short);
       });
 
       resultBox.appendChild(el("div.eyebrow", { text: "Event scores" }));
@@ -195,7 +198,7 @@ window.G = window.G || {};
         const ev = AS.EVENTS[k];
         const cell = el("div.stat", { style: "min-width:90px" });
         cell.appendChild(el("span.k", { text: ev.short }));
-        cell.appendChild(el("span.v", { text: String(scores[k]) + " pts" }));
+        cell.appendChild(el("span.v", { text: AS.isEntered(k, raws[k]) ? String(scores[k]) + " pts" : "no time" }));
         scoreGrid.appendChild(cell);
       });
       resultBox.appendChild(scoreGrid);
@@ -207,13 +210,22 @@ window.G = window.G || {};
       const min = v.standard === "combat" ? 350 : 300;
       let statusText, statusColor;
       if (belowSixty.length) { statusText = "Automatic test failure — below 60 on " + belowSixty.join(", ") + " (every event needs at least 60, whatever the total is)."; statusColor = "var(--ink-red)"; }
+      else if (notEntered.length) { statusText = "No time entered for " + notEntered.join(" or ") + " yet, so this total is not complete."; statusColor = "var(--amber)"; }
       else if (aggregate >= min) { statusText = (v.standard === "combat" ? "Combat" : "General") + " standard met (" + min + " minimum)."; statusColor = "var(--green)"; }
       else { statusText = (v.standard === "combat" ? "Combat" : "General") + " standard NOT met — " + (min - aggregate) + " points short of the " + min + " minimum."; statusColor = "var(--amber)"; }
       resultBox.appendChild(el("p.hint", { text: statusText, style: "color:" + statusColor }));
-      resultBox.appendChild(el("p.hint", { text: "Promotion points at this aggregate: " + aftPointsPreview(aggregate) + ". Send it to the PPW for the full worksheet.", style: "margin-top:2px" }));
+      // The PPW turns whatever total it is given into promotion points and can
+      // not see the five events behind it, so a failed or unfinished test has to
+      // be stopped here: 59 plus four 100s totals 459 and is still a failure.
+      const canSend = !belowSixty.length && !notEntered.length;
+      resultBox.appendChild(el("p.hint", { text: canSend
+        ? "Promotion points at this aggregate: " + aftPointsPreview(aggregate) + ". Send it to the PPW for the full worksheet."
+        : "Only a complete test with 60 or more on every event can be sent to the PPW.", style: "margin-top:2px" }));
 
       const sendBtn = el("button.btn.sm", { type: "button", text: "Send this aggregate to the PPW" });
+      sendBtn.disabled = !canSend;
       sendBtn.addEventListener("click", async function () {
+        if (!canSend) return;
         try {
           const PPW_KEY = "guidon:ppw:v1";
           // A deliberate, single-field, user-triggered merge into the PPW

@@ -427,7 +427,7 @@
       "note": "The real per-event AFT (Army Fitness Test) score calculator: raw performance (deadlift lbs, HRP reps, SDC/PLK/2MR times) in, event points and the 0-500 aggregate out, against the real age/sex-normed 'Army Fitness Test Score Tables' (Approved 15 May 2025 / Effective 1 June 2025 - see tools/gen-aft-tables.mjs for the source trail). Pure data + calculation, no DOM of its own - fitness.js's #/fitness screen is the only caller today.",
       "headless": true,
       "requires": [],
-      "provides": ["G.aftScoring.AGE_BANDS", "G.aftScoring.EVENTS", "G.aftScoring.EVENT_ORDER", "G.aftScoring.ageToBand", "G.aftScoring.columnFor", "G.aftScoring.scoreEvent", "G.aftScoring.scoreAll", "G.aftScoring.clockToSec", "G.aftScoring.secToClock"],
+      "provides": ["G.aftScoring.AGE_BANDS", "G.aftScoring.EVENTS", "G.aftScoring.EVENT_ORDER", "G.aftScoring.ageToBand", "G.aftScoring.columnFor", "G.aftScoring.isEntered", "G.aftScoring.scoreEvent", "G.aftScoring.scoreAll", "G.aftScoring.clockToSec", "G.aftScoring.secToClock"],
       "routes": [],
       "storageKeys": [],
       "optionalApis": []
@@ -499,7 +499,7 @@
       "kind": "feature",
       "headless": false,
       "requires": ["opsec-guard", "library"],
-      "provides": ["G.moiImport.render", "G.moiImport.activeFocusSet", "G.moiImport.cachedFamilies", "G.moiImport.currentFamilies", "G.moiImport.inScopeIds", "G.moiImport.setInScope"],
+      "provides": ["G.moiImport.render", "G.moiImport.activeFocusSet", "G.moiImport.cachedFamilies", "G.moiImport.currentFamilies", "G.moiImport.loadFamilies", "G.moiImport.inScopeIds", "G.moiImport.setInScope"],
       "routes": ["#/moi"],
       "storageKeys": ["guidon:moi:plan:v1", "guidon:moi:plans:v1", "guidon:moi:legacyMigrated:v1", "moiScopeFamilies"],
       "optionalApis": []

@@ -140,6 +140,13 @@ check(calGrid.cols === 7, "Career Calendar's shared-grid layout draws 7 day colu
 check(/career calendar/i.test(calGrid.activeLabel || ""), "the switcher's active tab is Career Calendar", () => calGrid.activeLabel);
 check(calGrid.titles.some((t) => /promotion board/i.test(t)),
   "the seeded board date (2 days out) shows as a real titled cell", () => JSON.stringify(calGrid.titles));
+// Something overdue is not in the next 7 days, so it needs a place of its own:
+// today's column. Without it this layout said "Nothing tracked".
+await page.evaluate(async (d) => { await window.G.db.put("kv", { k: window.G.calendar.KEY, v: { wpnQual: d } }); }, daysFromNow(-800));
+await waitForRoute(page, "#/calendar", { ready: ".date-grid-row", fresh: true });
+const todayCol = await page.evaluate(() => (document.querySelector(".date-grid-col.is-today") || {}).textContent || "");
+check(/weapons/i.test(todayCol) && /Overdue/.test(todayCol), "an overdue date shows in today's column", () => JSON.stringify(todayCol));
+await page.evaluate(async () => { await window.G.db.put("kv", { k: window.G.calendar.KEY, v: {} }); });
 check(calGrid.classicMarkers === 0, "Classic-only Calendar markup (date grid / timeline) is not present while shared-grid is active", () => JSON.stringify(calGrid));
 
 /* ---- 5) Switching back to Classic restores the original view, both ways ---- */

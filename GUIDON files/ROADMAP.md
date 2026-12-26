@@ -463,7 +463,7 @@ Source: `GUIDON files/AUDIT-2026-09.md` section 6 (the audit of PRs #172-#183 an
 
 **Now (small):**
 - A. Module manifest with named extension points (`{ id, requires, provides, routes, storageKeys, contentPack }`), replacing alphabetical load order and function wrapping; plus a lint that a `typeof G.x.y === "function"` guard names an API some module declares. v1.12.1's integration found a guard that silently skipped a classification-marking refusal because the guarded function had been removed by another branch.
-- B. Backup validators for the new storage keys (`board:sim:v1`, `team:training:v1`, `prt:plan:v1`, `pt:history:v1`, `recall-ladder:*`, `guidon:recite:own:v1`), and one app-wide decision on Guest/Kiosk writes.
+- B. (Shipped: every key below has a validator in `KV_VALIDATORS`.) Backup validators for the new storage keys (`board:sim:v1`, `team:training:v1`, `prt:plan:v1`, `pt:history:v1`, `recall-ladder:*`, `guidon:recite:own:v1`), and one app-wide decision on Guest/Kiosk writes.
 - C. Shared test helpers (`clickWhenStable`, `waitForRoute`) under a lint ratchet on swallowed waits; new-suite scaffold derives counts from the live bank (three suites broke on a literal deck size in one week).
 - D. Generated content floors instead of hand-bumped literals.
 
