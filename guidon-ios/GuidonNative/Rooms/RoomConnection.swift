@@ -84,19 +84,30 @@ final class RoomConnection: Identifiable {
 
     private func listen(on connection: NWConnection) {
         connection.receiveMessage { [weak self, weak connection] data, context, _, error in
+            let arrival = Arrival(data, context, error)
             MainActor.assumeIsolated {
                 guard let self, let connection, connection === self.connection else { return }
-                let metadata = context?.protocolMetadata(definition: NWProtocolWebSocket.definition) as? NWProtocolWebSocket.Metadata
-                switch metadata?.opcode {
-                case .text:
-                    if let data, let reply = self.seat.receive(String(decoding: data, as: UTF8.self), now: .now) { self.send(reply) }
-                case .close:
-                    if case .privateCode(let code) = metadata?.closeCode { self.seat.closed(code: code) } else { self.seat.lostConnection() }
-                default:
-                    if error != nil || metadata == nil { self.seat.lostConnection() }
+                switch arrival {
+                case .message(let text): if let reply = self.seat.receive(text, now: .now) { self.send(reply) }
+                case .closed(let code): if let code { self.seat.closed(code: code) } else { self.seat.lostConnection() }
+                case .other: break
                 }
                 self.stopIfOver()
                 if connection === self.connection { self.listen(on: connection) }
+            }
+        }
+    }
+
+    private enum Arrival: Sendable {
+        case message(String), closed(UInt16?), other
+
+        nonisolated init(_ data: Data?, _ context: NWConnection.ContentContext?, _ error: NWError?) {
+            let metadata = context?.protocolMetadata(definition: NWProtocolWebSocket.definition) as? NWProtocolWebSocket.Metadata
+            switch metadata?.opcode {
+            case .text: self = .message(String(decoding: data ?? Data(), as: UTF8.self))
+            case .close: if case .privateCode(let code) = metadata?.closeCode { self = .closed(code) } else { self = .closed(nil) }
+            case .some where error == nil: self = .other
+            default: self = .closed(nil)
             }
         }
     }
