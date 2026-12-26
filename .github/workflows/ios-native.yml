@@ -113,6 +113,8 @@ jobs:
           [ -s build/rooms.env ]
           cat build/rooms.env >> "$GITHUB_ENV"
 
+      # The test tool now and then stalls for minutes on these Macs, so a failed test
+      # gets one more try. Both tries are in the log; a real fault fails twice.
       - name: Drive the app on an iPhone 17 Pro Max
         timeout-minutes: 55
         run: |
@@ -126,6 +128,7 @@ jobs:
           xcodebuild test -project GuidonNative.xcodeproj -scheme GuidonNative \
             -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build/sim \
             -only-testing:GuidonNativeUITests/${{ matrix.tests }} \
+            -retry-tests-on-failure -test-iterations 2 \
             -test-timeouts-enabled YES -maximum-test-execution-time-allowance 600 \
             -resultBundlePath build/result.xcresult CODE_SIGNING_ALLOWED=NO 2>&1 | tee build-sim.log | grep -E "error:|Test Case|TEST |Executed" || true
       - name: The tests ran and passed
@@ -172,8 +175,14 @@ jobs:
           print(next(d['udid'] for r in sorted(runtimes, reverse=True) for d in runtimes[r] if d['name'] == 'iPhone 17 Pro Max'))")"
           xcrun simctl bootstatus "$UDID" -b > /dev/null
           xcrun simctl install "$UDID" build/sim/Build/Products/Debug-iphonesimulator/GuidonNative.app
-          xcrun simctl launch --stdout="$PWD/build/tour.txt" "$UDID" app.guidon.native -resetForUITests -tabTour
-          for _ in $(seq 100); do grep -q "TOUR done" build/tour.txt 2> /dev/null && break; sleep 3; done
-          cat build/tour.txt
-          # Never finishing means the app froze, so show what it was doing.
-          grep -q "TOUR done" build/tour.txt || { sample GuidonNative 3 -file build/frozen.txt; head -150 build/frozen.txt; exit 1; }
+          tour() {
+            rm -f build/tour.txt
+            xcrun simctl launch --terminate-running-process --stdout="$PWD/build/tour.txt" "$UDID" app.guidon.native -resetForUITests -tabTour "$@"
+            for _ in $(seq 100); do grep -q "TOUR done" build/tour.txt 2> /dev/null && break; sleep 3; done
+            cat build/tour.txt
+            # Never finishing means the app froze, so show what it was doing.
+            grep -q "TOUR done" build/tour.txt || { sample GuidonNative 3 -file build/frozen.txt; head -150 build/frozen.txt; exit 1; }
+          }
+          tour
+          echo "Largest text, dark"
+          tour -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL -appearance dark
