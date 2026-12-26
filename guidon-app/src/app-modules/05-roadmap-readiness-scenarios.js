@@ -33,9 +33,9 @@
         prompt:"Your team loses primary communications during a time-sensitive task. The published plan includes alternates, but the first alternate does not answer. What should the team commit to?",
         discuss:true, discussionSeconds:45,
         choices:[
-          { text:"Work the next authorized PACE option, keep the team aligned on the commander's intent, and report once contact is restored.", goto:"d1a", score:{Leads:2,Intellect:2,Achieves:2}, feedback:"A disciplined pivot preserves the plan's intent without freezing on one failed method." },
-          { text:"Stop all action until the primary net returns, regardless of the task's time sensitivity.", goto:"d1b", score:{Leads:0,Intellect:0,Achieves:0}, feedback:"A failed primary method is not automatically a reason to abandon every planned alternate." },
-          { text:"Abandon the communications plan and improvise an uncoordinated method without checking authorities or risk.", goto:"d1b", score:{Leads:0,Intellect:0,Achieves:0}, feedback:"Adaptation still needs disciplined boundaries and shared understanding." }
+          { text:"Work the next authorized PACE option, keep the team aligned on the commander's intent, and report once contact is restored.", goto:"d1a", score:{Leads:2,Intellect:2,Achieves:2}, feedback:"Working the next authorized PACE option while keeping the team aligned on the commander's intent is a disciplined pivot: it preserves the plan's intent without freezing on one failed method, and you report once contact is restored." },
+          { text:"Stop all action until the primary net returns, regardless of the task's time sensitivity.", goto:"d1b", score:{Leads:0,Intellect:0,Achieves:0}, feedback:"Stopping all action until the primary net returns treats one failed method as a reason to abandon every planned alternate, whatever the task's time sensitivity. The plan already gives you alternates." },
+          { text:"Abandon the communications plan and improvise an uncoordinated method without checking authorities or risk.", goto:"d1b", score:{Leads:0,Intellect:0,Achieves:0}, feedback:"Abandoning the communications plan for an uncoordinated method, without checking authorities or risk, is not adaptation. Adaptation still needs disciplined boundaries and shared understanding." }
         ]
       },
       d1a:{ prompt:"The team uses the next planned option, continues the mission within intent, and restores reporting.", next:"d2" },
@@ -59,7 +59,7 @@
         choices:[
           { text:"Pause the iteration, make the condition safe, notify the responsible range leadership, and resume only after the approved condition is restored.", goto:"good", score:{Character:3,Leads:2,Achieves:2}, feedback:"Protect the force first, then restore training through the responsible range chain." },
           { text:"Continue because the schedule is tight and fix the condition after the relay.", goto:"bad", score:{Character:0,Leads:0,Achieves:0}, feedback:"Schedule pressure does not erase a live-fire safety condition." },
-          { text:"Let the newest Soldier decide whether the condition is serious enough to stop training.", goto:"bad", score:{Character:0,Leads:0,Achieves:0}, feedback:"Leaders cannot outsource responsibility for a known safety concern." }
+          { text:"Let the newest Soldier decide whether the condition is serious enough to stop training.", goto:"bad", score:{Character:0,Leads:0,Achieves:0}, feedback:"Letting the newest Soldier decide whether the condition is serious enough to stop training outsources a leader's responsibility for a known safety concern, and leaders cannot do that." }
         ]
       },
       good:{ end:true, outcome:"The team showed the pattern this relay is built to reinforce: know the standard, understand the purpose, discuss the tradeoff, commit clearly, and adapt inside legitimate boundaries." },
@@ -86,9 +86,9 @@
         beat:"BEFORE THE DOOR",
         prompt:"You are about to report to a promotion board. You remember several reporting scripts from different units. What is the strongest preparation move?",
         choices:[
-          { text:"Use the current board MOI, sponsor/cadre guidance, and rehearsed local procedure rather than assuming one internet script applies everywhere.", goto:"b2", score:{Intellect:3,Presence:2}, feedback:"Local board instructions control details that are not universal Army doctrine." },
+          { text:"Use the current board MOI, sponsor/cadre guidance, and rehearsed local procedure rather than assuming one internet script applies everywhere.", goto:"b2", score:{Intellect:3,Presence:2}, feedback:"The current board MOI and your sponsor or cadre guidance control local details that are not universal Army doctrine, so rehearse the local procedure rather than assuming one internet script applies everywhere." },
           { text:"Use whichever script you memorized first, even if the current MOI says something different.", goto:"bad", score:{Intellect:0,Presence:0}, feedback:"A familiar script is not stronger than the current instructions for this board." },
-          { text:"Skip procedural rehearsal and rely on improvisation so you sound natural.", goto:"bad", score:{Presence:0,Intellect:0}, feedback:"Professional bearing is easier when procedure is rehearsed and uncertainty is resolved before the board." }
+          { text:"Skip procedural rehearsal and rely on improvisation so you sound natural.", goto:"bad", score:{Presence:0,Intellect:0}, feedback:"Skipping procedural rehearsal makes bearing harder, not more natural. Improvisation is no substitute: bearing is easier when the procedure is rehearsed and uncertainty is resolved before the board." }
         ]
       },
       b2:{
@@ -96,15 +96,15 @@
         prompt:"You are directed to enter. What principle should drive the next actions?",
         choices:[
           { text:"Follow the board's directions exactly, maintain military bearing, and use the reporting sequence you verified for this board.", goto:"b3", score:{Presence:3,Leads:1}, feedback:"The goal is disciplined execution of the procedure actually prescribed for this board." },
-          { text:"Add extra movements and ceremonial steps to look more confident.", goto:"bad", score:{Presence:0,Intellect:0}, feedback:"Unrequested flourishes create opportunities for error; execute the verified procedure cleanly." },
-          { text:"Rush through the report so questioning can start sooner.", goto:"bad", score:{Presence:0,Leads:0}, feedback:"Speed is not bearing. Deliberate, correct execution communicates composure." }
+          { text:"Add extra movements and ceremonial steps to look more confident.", goto:"bad", score:{Presence:0,Intellect:0}, feedback:"Extra movements and ceremonial steps that no one requested create opportunities for error, and they do not make you look more confident. Execute the verified procedure cleanly." },
+          { text:"Rush through the report so questioning can start sooner.", goto:"bad", score:{Presence:0,Leads:0}, feedback:"Rushing through the report is speed, not bearing, and questioning does not start any sooner in your favor. Deliberate, correct execution communicates composure." }
         ]
       },
       b3:{
         beat:"FIRST QUESTION",
         prompt:"The president gives the first question and you do not immediately know the answer. What is the best board-practice response?",
         choices:[
-          { text:"Pause briefly, answer what you know accurately, and if you do not know, say so professionally rather than inventing an answer.", goto:"good", score:{Character:3,Presence:2,Intellect:2}, feedback:"Credibility matters more than bluffing. A board can evaluate bearing and judgment even when recall is imperfect." },
+          { text:"Pause briefly, answer what you know accurately, and if you do not know, say so professionally rather than inventing an answer.", goto:"good", score:{Character:3,Presence:2,Intellect:2}, feedback:"Pausing briefly and answering what you know accurately keeps your credibility, which matters more than bluffing. If you do not know, say so professionally: a board can evaluate bearing and judgment even when recall is imperfect." },
           { text:"Fill the silence with a confident-sounding answer even if you are unsure.", goto:"bad", score:{Character:0,Presence:0,Intellect:0}, feedback:"Confident fabrication is worse than an honest knowledge gap." },
           { text:"Argue that the question was unclear before attempting any answer.", goto:"bad", score:{Presence:0,Leads:0}, feedback:"Seek clarification when genuinely needed, but do not use it to avoid a question you simply do not know." }
         ]
