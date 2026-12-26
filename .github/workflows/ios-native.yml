@@ -55,11 +55,11 @@ jobs:
         run: swift test --package-path Packages/GuidonCore
 
   app:
-    name: Build, drive on a Simulator, package
+    name: Build the installable file
     # The Intel image has the same Xcode. GitHub twice dropped this job for lack of
     # free Apple Silicon Macs, and using it also leaves those for ios.yml.
     runs-on: macos-26-intel
-    timeout-minutes: 60
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
@@ -67,15 +67,6 @@ jobs:
           node-version: 24
       - name: Export content
         run: node tools/export-content.mjs && node tools/export-reference.mjs
-
-      - name: Open Study Rooms for the tests to join
-        run: |
-          mkdir -p build
-          nohup node tools/host-test-rooms.mjs build/rooms.env > build/rooms.log 2>&1 &
-          for _ in $(seq 60); do [ -s build/rooms.env ] && break; sleep 1; done
-          cat build/rooms.log
-          [ -s build/rooms.env ]
-          cat build/rooms.env >> "$GITHUB_ENV"
 
       - name: Build the installable file (unsigned)
         run: |
@@ -96,7 +87,32 @@ jobs:
           path: guidon-ios/build/GUIDON-iOS.ipa
           retention-days: 30
 
+  drive:
+    name: Drive the app
+    runs-on: macos-26-intel
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        tests: [StudyFlowTests, SectionTests]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24
+      - name: Export content
+        run: node tools/export-content.mjs && node tools/export-reference.mjs
+      - name: Open Study Rooms for the tests to join
+        run: |
+          mkdir -p build
+          nohup node tools/host-test-rooms.mjs build/rooms.env > build/rooms.log 2>&1 &
+          for _ in $(seq 60); do [ -s build/rooms.env ] && break; sleep 1; done
+          cat build/rooms.log
+          [ -s build/rooms.env ]
+          cat build/rooms.env >> "$GITHUB_ENV"
+
       - name: Drive the app on an iPhone 17 Pro Max
+        timeout-minutes: 45
         run: |
           set -o pipefail
           UDID="$(xcrun simctl list devices available -j | python3 -c "
@@ -106,6 +122,8 @@ jobs:
           xcrun simctl bootstatus "$UDID" -b > /dev/null
           xcodebuild test -project GuidonNative.xcodeproj -scheme GuidonNative \
             -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build/sim \
+            -only-testing:GuidonNativeUITests/${{ matrix.tests }} \
+            -test-timeouts-enabled YES -maximum-test-execution-time-allowance 300 \
             -resultBundlePath build/result.xcresult CODE_SIGNING_ALLOWED=NO 2>&1 | tee build-sim.log | grep -E "error:|Test Case|TEST |Executed" || true
       - name: The tests ran and passed
         if: always()
@@ -114,12 +132,14 @@ jobs:
       - name: Collect screenshots
         if: always()
         run: |
+          mkdir -p build/shots
+          cp build-sim.log build/rooms.log build/shots/ || true
           if [ -d build/result.xcresult ]; then xcrun xcresulttool export attachments --path build/result.xcresult --output-path build/shots; fi
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: native-screenshots
+          name: native-screenshots-${{ matrix.tests }}
           path: guidon-ios/build/shots
           retention-days: 14
           if-no-files-found: warn

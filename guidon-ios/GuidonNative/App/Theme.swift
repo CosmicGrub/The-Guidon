@@ -149,6 +149,7 @@ struct Countdown: View {
             let left = max(0, end.timeIntervalSince(context.date))
             HStack(spacing: 12) {
                 ProgressView(value: min(left, Double(seconds)), total: Double(seconds)).tint(left < 6 ? Theme.bad : nil)
+                    .transaction { $0.animation = nil }
                 Text("\(Int(left.rounded(.up)))").font(.headline.monospacedDigit()).foregroundStyle(left < 6 ? Theme.bad : Theme.secondary)
             }
             .accessibilityElement(children: .ignore)
