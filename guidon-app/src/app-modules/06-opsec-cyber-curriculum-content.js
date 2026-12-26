@@ -158,9 +158,9 @@
     addScenario(common("sc-cyber-removable-media","Unknown Removable Media","You find an unmarked USB drive near a government workstation. A teammate suggests plugging it in to identify the owner.",
       [{pub:"AR 25-2",edition:"2026-09",para:"Authorized devices/media and cybersecurity responsibilities",quoteKind:"paraphrase"}],
       [
-        {text:"Do not connect it. Handle/report it under local cybersecurity or security procedures and use only authorized media on government systems.",goto:"end-good",score:{Character:3,Intellect:3,Leads:2},feedback:"Unknown removable media is not a troubleshooting shortcut."},
+        {text:"Do not connect it. Handle/report it under local cybersecurity or security procedures and use only authorized media on government systems.",goto:"end-good",score:{Character:3,Intellect:3,Leads:2},feedback:"Correct: do not connect it. Unknown removable media is not a troubleshooting shortcut; handle and report it under your local security procedures and use only authorized media on government systems."},
         {text:"Plug it into an unclassified government computer first because the system is not classified.",goto:"end-plug",score:{Character:0,Intellect:0,Leads:0},feedback:"Unclassified does not mean unrestricted or safe for unknown media."},
-        {text:"Take it home and inspect it on a personal laptop so the government system is protected.",goto:"end-home",score:{Character:0,Intellect:1,Leads:0},feedback:"Moving suspicious media to a personal system can spread risk and bypass reporting/handling requirements."}
+        {text:"Take it home and inspect it on a personal laptop so the government system is protected.",goto:"end-home",score:{Character:0,Intellect:1,Leads:0},feedback:"Taking it home to inspect on a personal laptop does not protect the government system: moving suspicious media to a personal system can spread the risk and bypasses the reporting and handling requirements."}
       ],{
         "end-good":"The media never touches a system. You preserve the security boundary and let the appropriate local process determine what happens next.",
         "end-plug":"The drive is now connected to a government endpoint before anyone established that it was authorized or safe.",
@@ -181,8 +181,8 @@
       [{pub:"DoDI 5200.48",edition:"2026-09",para:"CUI safeguarding and incident handling",quoteKind:"paraphrase"},{pub:"AR 25-2",edition:"2026-09",para:"Cybersecurity incident reporting",quoteKind:"paraphrase"}],
       [
         {text:"Stop further dissemination, do not forward it again, preserve the relevant facts, and promptly follow your organization's security/privacy/cyber incident-reporting procedures.",goto:"end-good",score:{Character:3,Intellect:3,Leads:2},feedback:"Contain first, then report through the organization's actual incident process."},
-        {text:"Delete your copy and say nothing if the recipient promises to delete theirs.",goto:"end-hide",score:{Character:0,Intellect:0,Leads:0},feedback:"Private cleanup does not replace required incident reporting or assessment."},
-        {text:"Forward the message to several leaders so everyone has the evidence.",goto:"end-spread",score:{Character:1,Intellect:0,Leads:0},feedback:"Do not multiply an exposure in the name of reporting; use the authorized reporting path."}
+        {text:"Delete your copy and say nothing if the recipient promises to delete theirs.",goto:"end-hide",score:{Character:0,Intellect:0,Leads:0},feedback:"Deleting your copy and saying nothing is private cleanup, even if the recipient promises to delete theirs. It does not replace the required incident reporting or assessment."},
+        {text:"Forward the message to several leaders so everyone has the evidence.",goto:"end-spread",score:{Character:1,Intellect:0,Leads:0},feedback:"Forwarding the message to several leaders multiplies the exposure in the name of reporting. Everyone does not need the evidence; use the authorized reporting path."}
       ],{
         "end-good":"You avoid compounding the disclosure and give the responsible security/privacy/cyber personnel the facts they need to assess and respond under local procedures.",
         "end-hide":"The organization loses the opportunity to assess scope, required notifications, containment, and remediation.",
