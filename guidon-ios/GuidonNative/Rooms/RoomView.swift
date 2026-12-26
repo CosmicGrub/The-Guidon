@@ -91,8 +91,7 @@ struct RoomView: View {
     }
 
     @ViewBuilder private func board(_ seat: RoomSeat, _ snapshot: RoomSnapshot) -> some View {
-        let round = snapshot.round ?? .init()
-        Text("Card \(round.idx + 1) of \(round.total)").font(.subheadline).foregroundStyle(Theme.secondary).monospacedDigit()
+        Text("Card \((snapshot.round?.idx ?? 0) + 1) of \(snapshot.round?.total ?? 0)").font(.subheadline).foregroundStyle(Theme.secondary).monospacedDigit()
         title(seat.isMyTurn ? "You're answering" : "\(seat.turnSeat?.name ?? "The candidate") is answering")
         if let text = snapshot.cardText {
             Panel {
