@@ -146,3 +146,34 @@ jobs:
           path: guidon-ios/build/shots
           retention-days: 14
           if-no-files-found: warn
+
+  tabs:
+    name: Tabs switch without freezing
+    # No test tool here: its screen reading hides what the app itself costs.
+    runs-on: macos-26-intel
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24
+      - name: Export content
+        run: node tools/export-content.mjs && node tools/export-reference.mjs
+      - name: Build for the simulator
+        run: |
+          set -o pipefail
+          xcodebuild build -project GuidonNative.xcodeproj -scheme GuidonNative -destination 'generic/platform=iOS Simulator' \
+            ARCHS=x86_64 -derivedDataPath build/sim CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:|BUILD"
+      - name: Switch tabs and time it
+        run: |
+          UDID="$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          runtimes = json.load(sys.stdin)['devices']
+          print(next(d['udid'] for r in sorted(runtimes, reverse=True) for d in runtimes[r] if d['name'] == 'iPhone 17 Pro Max'))")"
+          xcrun simctl bootstatus "$UDID" -b > /dev/null
+          xcrun simctl install "$UDID" build/sim/Build/Products/Debug-iphonesimulator/GuidonNative.app
+          xcrun simctl launch --stdout="$PWD/build/tour.txt" "$UDID" app.guidon.native -resetForUITests -tabTour
+          for _ in $(seq 100); do grep -q "TOUR done" build/tour.txt 2> /dev/null && break; sleep 3; done
+          cat build/tour.txt
+          # Never finishing means the app froze, so show what it was doing.
+          grep -q "TOUR done" build/tour.txt || { sample GuidonNative 3 -file build/frozen.txt; head -150 build/frozen.txt; exit 1; }

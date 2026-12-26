@@ -30,6 +30,9 @@ struct RootView: View {
             SwiftUI.Tab("Reference", systemImage: "books.vertical", value: Tab.reference) { ReferenceView() }
             SwiftUI.Tab("Tools", systemImage: "wrench.and.screwdriver", value: Tab.tools) { ToolsView() }
         }
+        #if DEBUG
+        .task { if TabTour.isWanted { await TabTour.run { tab = $0 } } }
+        #endif
         .environment(lock)
         .preferredColorScheme(appearance.colorScheme)
         .alert("Something needs your attention", isPresented: Binding(get: { model.problem != nil }, set: { if !$0 { model.problem = nil } })) {
