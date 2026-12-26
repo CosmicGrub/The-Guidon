@@ -30,6 +30,7 @@ struct ReferenceView: View {
     private func shelves(_ content: StudyContent) -> some View {
         Section {
             NavigationLink { CourseList(courses: content.courses) } label: { shelf("Lessons", "graduationcap", content.courses.reduce(0) { $0 + $1.lessons.count }) }
+            NavigationLink { LibraryView() } label: { shelf("Army publications", "building.columns", 19) }
             NavigationLink { DoctrineList(entries: content.doctrine) } label: { shelf("Doctrine", "text.book.closed", content.doctrine.count) }
             NavigationLink { CreedList(creeds: content.creeds) } label: { shelf("Creeds and mottos", "quote.opening", content.creeds.count) }
             NavigationLink { TermList(terms: content.terms) } label: { shelf("Acronyms and terms", "character.book.closed", content.terms.count) }
@@ -88,7 +89,7 @@ private struct DoctrineList: View {
     }
 }
 
-private struct ReadingPage<Content: View>: View {
+struct ReadingPage<Content: View>: View {
     let title: String
     @ViewBuilder var content: Content
 

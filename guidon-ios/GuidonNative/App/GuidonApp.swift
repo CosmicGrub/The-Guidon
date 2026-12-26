@@ -14,7 +14,7 @@ struct GuidonApp: App {
 }
 
 struct RootView: View {
-    enum Tab: Hashable { case today, board, scenarios, reference }
+    enum Tab: Hashable { case today, board, scenarios, reference, tools }
 
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
@@ -28,6 +28,7 @@ struct RootView: View {
             SwiftUI.Tab("Board", systemImage: "rectangle.on.rectangle.angled", value: Tab.board) { BoardView() }
             SwiftUI.Tab("Scenarios", systemImage: "signpost.right.and.left", value: Tab.scenarios) { ScenarioListView() }
             SwiftUI.Tab("Reference", systemImage: "books.vertical", value: Tab.reference) { ReferenceView() }
+            SwiftUI.Tab("Tools", systemImage: "wrench.and.screwdriver", value: Tab.tools) { ToolsView() }
         }
         .environment(lock)
         .preferredColorScheme(appearance.colorScheme)

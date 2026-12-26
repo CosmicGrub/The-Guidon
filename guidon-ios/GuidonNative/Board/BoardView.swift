@@ -41,6 +41,15 @@ struct BoardView: View {
                 }
                 .listRowBackground(Theme.panel)
 
+                if filterText.isEmpty {
+                    Section("Other ways to practice") {
+                        NavigationLink { QuizSetup() } label: { mode("Quiz", "Four choices, one right answer", "checklist") }
+                        NavigationLink { RapidFireSetup() } label: { mode("Rapid Fire", "Beat the clock, alone or with others", "bolt") }
+                        NavigationLink { MockBoardSetup() } label: { mode("Mock Board", "Report in, answer aloud, get a review", "person.3") }
+                    }
+                    .listRowBackground(Theme.panel)
+                }
+
                 Section("Topics") {
                     if topics.isEmpty { Text(emptyMessage).foregroundStyle(Theme.secondary) }
                     ForEach(topics) { topic in
@@ -59,6 +68,16 @@ struct BoardView: View {
             .fullScreenCover(item: $drill) { DrillView(request: $0) }
             .overlay { if model.content == nil { ProgressView() } }
         }
+    }
+
+    private func mode(_ title: String, _ detail: String, _ symbol: String) -> some View {
+        Label {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.headline)
+                Text(detail).font(.subheadline).foregroundStyle(Theme.secondary)
+            }
+        } icon: { Image(systemName: symbol).foregroundStyle(.tint) }
+        .padding(.vertical, 4)
     }
 
     private var emptyMessage: String {

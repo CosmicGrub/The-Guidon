@@ -9,6 +9,8 @@ import OSLog
 final class AppModel {
     private(set) var content: StudyContent?
     private(set) var search: SearchIndex?
+    /// Forms, tables and pages. Read from disk the first time a tool needs it.
+    private(set) var handbook: Handbook?
     private(set) var loadTime: Duration?
     private(set) var progress = StudyProgress()
     /// A plain-language message for something that did not work.
@@ -63,6 +65,17 @@ final class AppModel {
         await rebuildSearch()
     }
 
+    func loadHandbook() async {
+        guard handbook == nil else { return }
+        guard let url = Bundle.main.url(forResource: "reference", withExtension: "json"),
+              let loaded = try? await Task.detached(priority: .userInitiated, operation: { try Handbook.load(from: url) }).value else {
+            log.error("handbook failed to load")
+            problem = "This part of the app could not be opened. Please install the app again."
+            return
+        }
+        handbook = loaded
+    }
+
     // MARK: Content the Soldier can see
 
     var cards: [Card] { content?.cards.filter { progress.filter.allows(tiers: $0.tiers, mos: $0.mos) } ?? [] }
@@ -79,6 +92,16 @@ final class AppModel {
         guard result.wasEarly else { return nil }
         let when = result.state.dueDate.formatted(.relative(presentation: .named))
         return "Extra practice. This card still comes back \(when)."
+    }
+
+    var tools: ToolData { progress.tools ?? ToolData() }
+
+    func updateTools(_ change: (inout ToolData) -> Void) {
+        var tools = self.tools
+        change(&tools)
+        guard tools != self.tools else { return }
+        progress.tools = tools
+        save()
     }
 
     func toggleStar(_ card: Card) {

@@ -123,6 +123,57 @@ struct BulletList: View {
     }
 }
 
+/// A quieter second choice next to a primary button.
+struct SecondaryButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.headline)
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .foregroundStyle(.tint)
+            .background(Theme.panel, in: .capsule)
+            .overlay { Capsule().strokeBorder(Theme.line) }
+            .opacity(configuration.isPressed ? 0.7 : 1)
+            .contentShape(.capsule)
+    }
+}
+
+/// Counts down to `end`, then calls `finished` once. The task belongs to the
+/// deadline, so a new deadline or leaving the screen cancels the old one.
+struct Countdown: View {
+    let end: Date
+    let seconds: Int
+    let finished: () -> Void
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 0.2)) { context in
+            let left = max(0, end.timeIntervalSince(context.date))
+            HStack(spacing: 12) {
+                ProgressView(value: min(left, Double(seconds)), total: Double(seconds)).tint(left < 6 ? Theme.bad : nil)
+                Text("\(Int(left.rounded(.up)))").font(.headline.monospacedDigit()).foregroundStyle(left < 6 ? Theme.bad : Theme.secondary)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Time left")
+            .accessibilityValue("\(Int(left.rounded(.up))) seconds")
+        }
+        .task(id: end) {
+            try? await Task.sleep(for: .seconds(max(0, end.timeIntervalSinceNow)))
+            if !Task.isCancelled { finished() }
+        }
+    }
+}
+
+/// Shown once the bundled handbook is ready; loads it the first time.
+struct WithHandbook<Content: View>: View {
+    @Environment(AppModel.self) private var model
+    @ViewBuilder var content: (Handbook) -> Content
+
+    var body: some View {
+        if let handbook = model.handbook { content(handbook) } else {
+            ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity).paperBackground().task { await model.loadHandbook() }
+        }
+    }
+}
+
 extension View {
     func paperBackground() -> some View {
         scrollContentBackground(.hidden).background(Theme.background.ignoresSafeArea())

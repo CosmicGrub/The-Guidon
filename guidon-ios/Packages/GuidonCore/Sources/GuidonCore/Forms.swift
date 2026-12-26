@@ -61,7 +61,7 @@ public struct ArmyForm: Decodable, Identifiable, Sendable {
 }
 
 /// A form the Soldier is filling in. Kept on the phone until it is deleted.
-public struct FormDraft: Codable, Equatable, Identifiable, Sendable {
+public struct FormDraft: Codable, Hashable, Identifiable, Sendable {
     public var id: String
     public var formID: String
     public var title: String
