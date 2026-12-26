@@ -439,6 +439,9 @@
     state.mockHistoryCount = h.length;
     state.mockHistoryToken = historyToken(h);
     await save(state);
+    // A visit to the Board page earlier leaves its hook behind, tied to a page
+    // that is gone. Drop it so the wait below can only find the new page's.
+    if (G.board) G.board._openMockBoard = null;
     location.hash = "#/board";
     var tries = 0;
     var timer = setInterval(function () {
