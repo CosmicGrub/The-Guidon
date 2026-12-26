@@ -84,6 +84,8 @@ window.G = window.G || {};
     if (isNative) mode = "native";
     state.installed = mode !== "browser";
     document.documentElement.setAttribute("data-display-mode", mode);
+    // Lets the installed-app CSS (tools/build.mjs) treat iOS's see-through status bar.
+    document.documentElement.toggleAttribute("data-ios-home", !isNative && G.util.isIosHomeScreen());
     return mode;
   }
 

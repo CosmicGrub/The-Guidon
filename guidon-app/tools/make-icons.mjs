@@ -12,7 +12,7 @@
 import { chromium } from "playwright";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { ICON_TARGETS } from "./icon-spec.mjs";
+import { ICON_TARGETS, LAUNCH_TARGETS } from "./icon-spec.mjs";
 
 const BG = "#0a0e12";
 const AMBER = "#ffb020";
@@ -66,6 +66,21 @@ for (const t of TARGETS) {
   const buf = await page.screenshot({ omitBackground: t.kind === "any" ? false : false, type: "png" });
   await writeFile(join(OUT, t.file), buf);
   console.log(`  ${t.file.padEnd(26)} ${t.size}x${t.size}  ${t.kind.padEnd(9)} ${buf.length.toLocaleString()} bytes`);
+}
+
+// iPhone launch images: the app's own background with the guidon in the middle,
+// so the launch reads as the app opening rather than a blank screen.
+for (const t of LAUNCH_TARGETS) {
+  const width = t.w * t.ratio, height = t.h * t.ratio, mark = Math.round(width * 0.36);
+  await page.setViewportSize({ width, height });
+  await page.setContent(
+    `<style>html,body{margin:0;height:100%;background:${BG}}body{display:flex;align-items:center;justify-content:center}</style>` +
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${mark}" height="${mark}" viewBox="0 0 512 512">${art(1)}</svg>`,
+    { waitUntil: "load" }
+  );
+  const buf = await page.screenshot({ type: "png" });
+  await writeFile(join(OUT, t.file), buf);
+  console.log(`  ${t.file.padEnd(26)} ${width}x${height}  launch    ${buf.length.toLocaleString()} bytes`);
 }
 
 // A scalable source of truth kept alongside the rasters, for future re-rendering.

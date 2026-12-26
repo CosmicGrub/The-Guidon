@@ -78,6 +78,7 @@ import { dismissOnboarding } from "./dismiss-onboarding.mjs";
 import { declaredRoutes } from "./declared-routes.mjs";
 import { loadModules, readManifest } from "./module-manifest.mjs";
 import { readSources, collectGuards, collectStorage, collectAssignments, collectReferences, collectExtUse, keyCovered, fingerprint, blankSource } from "./module-contract.mjs";
+import { splitLibraryText } from "./build.mjs";
 
 let fails = 0;
 const ok = (m) => console.log("  PASS  " + m);
@@ -269,6 +270,8 @@ const INIT = () => {
 };
 
 const moduleFp = new Map(real.modules.map((s) => [fingerprint("\n" + s.raw + "\n"), s.file]));
+// web/ carries library.js without its page text (tools/build.mjs's splitLibraryText): the same module, a second fingerprint.
+for (const s of real.modules) if (s.file === "library.js") moduleFp.set(fingerprint("\n" + splitLibraryText(s.raw).text + "\n"), s.file);
 
 async function bootAndVisit(browser, label, target, routes, { inject = null } = {}) {
   const ctx = await browser.newContext();

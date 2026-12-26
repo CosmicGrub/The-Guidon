@@ -142,9 +142,26 @@ jobs:
         if: steps.fresh.outputs.deploy == 'true'
         run: npm ci
 
+      # `npm run build` only links to web/icons/, it does not draw them. Without
+      # this step the live app was published with no icons at all, so an iPhone's Home
+      # Screen had no GUIDON icon or launch image to use.
+      - name: Generate icons
+        if: steps.fresh.outputs.deploy == 'true'
+        run: |
+          bash tools/ci-browser-setup.sh browser
+          npm run icons
+
       - name: Build (produces guidon-app/web/, the installable PWA)
         if: steps.fresh.outputs.deploy == 'true'
         run: npm run build
+
+      - name: Every icon the app links to must be in the upload
+        if: steps.fresh.outputs.deploy == 'true'
+        run: |
+          set -euo pipefail
+          LINKS="$(grep -oE '"(\./)?icons/[a-z0-9-]+\.png"' web/index.html web/manifest.webmanifest | grep -oE 'icons/[a-z0-9-]+\.png' | sort -u)"
+          test -n "$LINKS"
+          for f in $LINKS; do test -s "web/$f" || { echo "::error::web/$f is linked but missing"; exit 1; }; done
 
       - name: Configure Pages
         if: steps.fresh.outputs.deploy == 'true'
