@@ -39,13 +39,23 @@ public struct PublicationText: Decodable, Sendable {
             guard let r = page.range(of: words.joined(separator: " "), options: [.caseInsensitive, .diacriticInsensitive]) else { continue }
             let from = page.index(r.lowerBound, offsetBy: -60, limitedBy: page.startIndex) ?? page.startIndex
             let to = page.index(r.upperBound, offsetBy: 90, limitedBy: page.endIndex) ?? page.endIndex
-            hits.append(Hit(page: i, before: Self.flat(page[from..<r.lowerBound]), match: String(page[r]), after: Self.flat(page[r.upperBound..<to])))
+            hits.append(Hit(page: i, before: Self.flat(Self.startingAtWord(page[from..<r.lowerBound], cut: from > page.startIndex)), match: String(page[r]), after: Self.flat(Self.endingAtWord(page[r.upperBound..<to], cut: to < page.endIndex))))
         }
         return hits
     }
 
     /// Where a contents entry starts in the text itself.
     public func page(ofSection title: String) -> Int? { search(title, limit: 1).first?.page }
+
+    private static func startingAtWord(_ s: Substring, cut: Bool) -> Substring {
+        guard cut, let space = s.firstIndex(where: \.isWhitespace) else { return s }
+        return s[s.index(after: space)...]
+    }
+
+    private static func endingAtWord(_ s: Substring, cut: Bool) -> Substring {
+        guard cut, let space = s.lastIndex(where: \.isWhitespace) else { return s }
+        return s[..<space]
+    }
 
     private static func flat(_ s: Substring) -> String { s.map { $0.isWhitespace ? " " : String($0) }.joined() }
 }

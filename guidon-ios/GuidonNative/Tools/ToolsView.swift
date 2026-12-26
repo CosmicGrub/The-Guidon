@@ -155,7 +155,7 @@ struct RecordsCheck: View {
                         } label: {
                             HStack(alignment: .firstTextBaseline, spacing: 12) {
                                 Image(systemName: isDone ? "checkmark.circle.fill" : "circle").foregroundStyle(isDone ? AnyShapeStyle(Theme.good) : AnyShapeStyle(Theme.secondary))
-                                Text(item.text).foregroundStyle(.primary)
+                                Text(item.text).foregroundStyle(Color.primary)
                             }
                             .padding(.vertical, 4)
                         }

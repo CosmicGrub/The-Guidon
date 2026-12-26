@@ -99,6 +99,15 @@ private struct Vectors: Decodable {
         #expect(leadership.search("a").isEmpty)
     }
 
+    @Test func searchResultsShowWholeWords() {
+        let page = "alphabet " + String(repeating: "wording ", count: 20) + "the leader " + String(repeating: "following ", count: 20)
+        let hit = PublicationText(pages: [page, "leader"], contentsPages: [], sections: []).search("leader")
+        #expect(hit.count == 2)
+        #expect(hit[0].before.hasPrefix("wording ") && hit[0].before.hasSuffix("the "))
+        #expect(hit[0].after.hasSuffix(" following"))
+        #expect(hit[1].before.isEmpty && hit[1].after.isEmpty)
+    }
+
     @Test func counselingPlaceholdersAreAllFilled() throws {
         var names = CounselingNames()
         names.rank = "SPC"; names.name = "Rivera"

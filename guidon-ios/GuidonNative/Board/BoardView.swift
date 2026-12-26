@@ -103,7 +103,7 @@ struct BoardView: View {
     private func row(_ topic: Topic) -> some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 6) {
-                Text(topic.name).foregroundStyle(.primary)
+                Text(topic.name).foregroundStyle(Color.primary)
                 ProgressView(value: Double(topic.known), total: Double(topic.total))
             }
             Text("\(topic.known)/\(topic.total)").font(.subheadline.monospacedDigit()).foregroundStyle(Theme.secondary)
