@@ -149,7 +149,7 @@
       [
         {text:"Do not disclose the requested information; verify any legitimate need through a known channel and report the suspicious contact under local OPSEC/cyber procedures.",goto:"end-good",score:{Character:3,Intellect:3,Leads:2},feedback:"Treat unsolicited requests for operational information as a verification and reporting problem, not a social-media conversation."},
         {text:"Give only the movement date but not the location, because partial information is harmless.",goto:"end-partial",score:{Character:0,Intellect:0,Leads:0},feedback:"Partial facts can still be critical indicators or combine with other data."},
-        {text:"Ask the sender to prove who they are by sending you more unit details in the same chat.",goto:"end-channel",score:{Character:1,Intellect:0,Leads:0},feedback:"Do not use the suspicious contact's own channel as the basis for verification."}
+        {text:"Ask the sender to prove who they are by sending you more unit details in the same chat.",goto:"end-channel",score:{Character:1,Intellect:0,Leads:0},feedback:"Asking the sender to prove who they are in the same chat, by sending you more unit details, uses the suspicious contact's own channel as the basis for verification. Verify through a known channel instead."}
       ],{
         "end-good":"You protect the information, verify through trusted channels, and route the suspicious contact through the unit's reporting process without escalating the exchange.",
         "end-partial":"The date becomes an indicator an adversary can combine with other public data. Withholding only one half of the answer did not remove the OPSEC risk.",
@@ -169,9 +169,9 @@
     addScenario(common("sc-opsec-fitness-tracking","Fitness Tracker Location Exposure","During a field exercise, you notice your fitness app is recording a precise route and automatically sharing activities with a public group.",
       [{pub:"AR 530-1",edition:"2026-09",para:"OPSEC indicators and protective measures",quoteKind:"paraphrase"}],
       [
-        {text:"Stop public location sharing/recording as required by unit policy, avoid publishing the route, and notify the appropriate leader if sensitive activity may already have been exposed.",goto:"end-good",score:{Character:3,Intellect:3,Leads:2},feedback:"Treat location traces as potential operational indicators."},
-        {text:"Leave it running but rename the activity so outsiders will not know it was military training.",goto:"end-name",score:{Character:0,Intellect:0,Leads:0},feedback:"Changing a label does not remove the route, timestamps, or pattern."},
-        {text:"Wait until the exercise ends and delete the activity later.",goto:"end-late",score:{Character:1,Intellect:0,Leads:0},feedback:"Automatic sharing may expose the data while the event is still underway."}
+        {text:"Stop public location sharing/recording as required by unit policy, avoid publishing the route, and notify the appropriate leader if sensitive activity may already have been exposed.",goto:"end-good",score:{Character:3,Intellect:3,Leads:2},feedback:"Correct: stop public location sharing and recording as unit policy requires, don't publish the route, and notify the appropriate leader if sensitive activity may already be exposed. Treat location traces as potential operational indicators."},
+        {text:"Leave it running but rename the activity so outsiders will not know it was military training.",goto:"end-name",score:{Character:0,Intellect:0,Leads:0},feedback:"Leaving it running and renaming the activity changes only a label. It does not remove the route, the timestamps, or the pattern that tells outsiders it was military training."},
+        {text:"Wait until the exercise ends and delete the activity later.",goto:"end-late",score:{Character:1,Intellect:0,Leads:0},feedback:"Waiting until the exercise ends to delete the activity is too late: automatic sharing may expose the data while the event is still underway."}
       ],{
         "end-good":"You stop the source of exposure, avoid further publication, and use the unit's OPSEC process if already-shared data may matter.",
         "end-name":"The visible route and timing remain useful indicators even under a harmless-looking activity name.",
