@@ -1,9 +1,9 @@
 import XCTest
 
-/// Opens every practice mode and tool, uses it once and keeps a screenshot.
+/// Shared steps for the tests that open each section, use it once and keep a screenshot.
 @MainActor
-final class SectionTests: XCTestCase {
-    private var app: XCUIApplication!
+class SectionCase: XCTestCase {
+    fileprivate var app: XCUIApplication!
 
     override func setUp() async throws {
         continueAfterFailure = false
@@ -16,27 +16,27 @@ final class SectionTests: XCTestCase {
         if let run = testRun, run.failureCount > 0 { shoot("99-failed-\(name.filter(\.isLetter))") }
     }
 
-    private func launch(_ extra: [String] = []) {
+    fileprivate func launch(_ extra: [String] = []) {
         app.launchArguments = ["-resetForUITests"] + extra
         app.launch()
         XCTAssertTrue(app.buttons["startStudy"].waitForExistence(timeout: 20))
     }
 
-    private func shoot(_ name: String) {
+    fileprivate func shoot(_ name: String) {
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = name
         shot.lifetime = .keepAlways
         add(shot)
     }
 
-    private func tap(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+    fileprivate func tap(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(element.waitForExistence(timeout: 20), "\(element) never appeared", file: file, line: line)
         scroll(to: element)
         element.tap()
     }
 
     /// Lists only build the rows near the screen, so look down the list and then back up.
-    private func open(_ title: String, file: StaticString = #filePath, line: UInt = #line) {
+    fileprivate func open(_ title: String, file: StaticString = #filePath, line: UInt = #line) {
         let row = app.staticTexts[title].firstMatch
         _ = row.waitForExistence(timeout: 3)
         scroll(to: row)
@@ -44,18 +44,21 @@ final class SectionTests: XCTestCase {
         row.tap()
     }
 
-    private func scroll(to element: XCUIElement) {
+    fileprivate func scroll(to element: XCUIElement) {
         for step in 0..<12 {
             if element.exists, element.isHittable { return }
             if step < 6 { app.swipeUp() } else { app.swipeDown() }
         }
     }
 
-    private func back() { app.navigationBars.buttons.element(boundBy: 0).tap() }
-    private func wait(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+    fileprivate func back() { app.navigationBars.buttons.element(boundBy: 0).tap() }
+    fileprivate func wait(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(element.waitForExistence(timeout: 20), "\(element) never appeared", file: file, line: line)
     }
+}
 
+/// Quiz, Rapid Fire, Mock Board and Study Rooms.
+final class PracticeTests: SectionCase {
     func testQuiz() {
         app.tabBars.buttons["Board"].tap()
         open("Quiz")
@@ -113,6 +116,67 @@ final class SectionTests: XCTestCase {
         shoot("31-mock-board-review")
     }
 
+    // MARK: Study Rooms, against the web app's own host (tools/host-test-rooms.mjs)
+
+    private func joinRoom(_ variable: String) throws {
+        let link = try XCTUnwrap(ProcessInfo.processInfo.environment[variable], "start tools/host-test-rooms.mjs first")
+        app.tabBars.buttons["Board"].tap()
+        open("Study Rooms")
+        let field = app.descendants(matching: .any)["roomLink"].firstMatch
+        tap(field)
+        field.typeText(link)
+        let name = app.textFields["roomName"]
+        tap(name)
+        name.typeText("PFC Test")
+        shoot(variable == "ROOM_PLAIN" ? "50-room-join" : "55-room-join-secure")
+        tap(app.buttons["joinRoom"])
+        XCTAssertTrue(app.buttons["roomReady"].waitForExistence(timeout: 40), "never got a seat")
+    }
+
+    func testJoinABoardRoom() throws {
+        try joinRoom("ROOM_PLAIN")
+        shoot("51-room-lobby")
+        app.buttons["roomReady"].tap()
+        for i in 0..<2 {
+            tap(app.buttons["roomAnswered"])
+            wait(app.buttons["room-score-2"])
+            if i == 0 { shoot("52-room-answer") }
+            app.buttons["room-score-2"].tap()
+        }
+        wait(app.staticTexts["roomRecap"])
+        shoot("53-room-recap")
+    }
+
+    func testJoinASecureRelayRoom() throws {
+        try joinRoom("ROOM_SECURE")
+        app.buttons["roomReady"].tap()
+        wait(app.buttons["roomStartRound"])
+        shoot("56-room-my-turn")
+        app.buttons["roomStartRound"].tap()
+        tap(app.buttons["rapidGo"])
+        tap(app.buttons["rapidReveal"])
+        tap(app.buttons["rapidCorrect"])
+        tap(app.buttons["rapidEnd"])
+        tap(app.buttons["Done"])
+        wait(app.staticTexts["roomRecap"])
+        shoot("57-room-relay-recap")
+        XCTAssertTrue(app.staticTexts["PFC Test (you), 1"].exists || app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'PFC Test' AND label CONTAINS '1'")).firstMatch.exists)
+    }
+
+    func testRoomLinkProblemsAreExplained() {
+        app.tabBars.buttons["Board"].tap()
+        open("Study Rooms")
+        let field = app.descendants(matching: .any)["roomLink"].firstMatch
+        tap(field)
+        field.typeText("alpha bravo 42")
+        tap(app.buttons["joinRoom"])
+        wait(app.staticTexts["roomProblem"])
+        shoot("54-room-problem")
+    }
+}
+
+/// The calculators, forms, counseling and publications.
+final class ToolTests: SectionCase {
     func testCalculators() {
         app.tabBars.buttons["Tools"].tap()
         wait(app.staticTexts["AFT calculator"])
@@ -196,63 +260,5 @@ final class SectionTests: XCTestCase {
         wait(app.buttons["quizNext"])
         XCTAssertTrue(app.buttons["quizNext"].isHittable)
         shoot("48-quiz-dark-large-text")
-    }
-
-    // MARK: Study Rooms, against the web app's own host (tools/host-test-rooms.mjs)
-
-    private func joinRoom(_ variable: String) throws {
-        let link = try XCTUnwrap(ProcessInfo.processInfo.environment[variable], "start tools/host-test-rooms.mjs first")
-        app.tabBars.buttons["Board"].tap()
-        open("Study Rooms")
-        let field = app.descendants(matching: .any)["roomLink"].firstMatch
-        tap(field)
-        field.typeText(link)
-        let name = app.textFields["roomName"]
-        tap(name)
-        name.typeText("PFC Test")
-        shoot(variable == "ROOM_PLAIN" ? "50-room-join" : "55-room-join-secure")
-        tap(app.buttons["joinRoom"])
-        XCTAssertTrue(app.buttons["roomReady"].waitForExistence(timeout: 40), "never got a seat")
-    }
-
-    func testJoinABoardRoom() throws {
-        try joinRoom("ROOM_PLAIN")
-        shoot("51-room-lobby")
-        app.buttons["roomReady"].tap()
-        for i in 0..<2 {
-            tap(app.buttons["roomAnswered"])
-            wait(app.buttons["room-score-2"])
-            if i == 0 { shoot("52-room-answer") }
-            app.buttons["room-score-2"].tap()
-        }
-        wait(app.staticTexts["roomRecap"])
-        shoot("53-room-recap")
-    }
-
-    func testJoinASecureRelayRoom() throws {
-        try joinRoom("ROOM_SECURE")
-        app.buttons["roomReady"].tap()
-        wait(app.buttons["roomStartRound"])
-        shoot("56-room-my-turn")
-        app.buttons["roomStartRound"].tap()
-        tap(app.buttons["rapidGo"])
-        tap(app.buttons["rapidReveal"])
-        tap(app.buttons["rapidCorrect"])
-        tap(app.buttons["rapidEnd"])
-        tap(app.buttons["Done"])
-        wait(app.staticTexts["roomRecap"])
-        shoot("57-room-relay-recap")
-        XCTAssertTrue(app.staticTexts["PFC Test (you), 1"].exists || app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'PFC Test' AND label CONTAINS '1'")).firstMatch.exists)
-    }
-
-    func testRoomLinkProblemsAreExplained() {
-        app.tabBars.buttons["Board"].tap()
-        open("Study Rooms")
-        let field = app.descendants(matching: .any)["roomLink"].firstMatch
-        tap(field)
-        field.typeText("alpha bravo 42")
-        tap(app.buttons["joinRoom"])
-        wait(app.staticTexts["roomProblem"])
-        shoot("54-room-problem")
     }
 }
