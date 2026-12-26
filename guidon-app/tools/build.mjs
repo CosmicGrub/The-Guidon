@@ -1010,11 +1010,13 @@ async function main() {
   //     into the installed APK's local assets, no network or cache involved.
   const docsSourceDir = "docs-source";
   const pdfFiles = (await readdir(docsSourceDir).catch(() => [])).filter((f) => f.endsWith(".pdf"));
+  const docHashes = {};
   if (pdfFiles.length) {
     await mkdir(join(WEB, "docs"), { recursive: true });
     let pdfBytes = 0;
     for (const f of pdfFiles) {
       await copyFile(join(docsSourceDir, f), join(WEB, "docs", f));
+      docHashes[f] = createHash("sha256").update(await readFile(join(docsSourceDir, f))).digest("hex").slice(0, 12);
       pdfBytes += (await stat(join(docsSourceDir, f))).size;
     }
     console.log(`  web/docs/                     ${pdfFiles.length} source PDFs, ${(pdfBytes / 1048576).toFixed(1)} MB (not in dist/, not precached)`);
@@ -1154,6 +1156,11 @@ async function main() {
   // stringify produces the JSON text, the outer one produces a correctly
   // escaped JS string literal to sit inside JSON.parse("...") in sw.js.
   swSrc = swSrc.replace('"__GUIDON_PRECACHE_JSON__"', JSON.stringify(JSON.stringify(precache)));
+  // The original PDFs' content hashes (DOCS in src/sw.js): a saved PDF outlives
+  // updates until its own contents change. A changed PDF changes sw.js, which
+  // is what makes a browser install the new worker.
+  if (!swSrc.includes('"__GUIDON_DOCS_JSON__"')) throw new Error("build: sw.js docs placeholder missing");
+  swSrc = swSrc.replace('"__GUIDON_DOCS_JSON__"', JSON.stringify(JSON.stringify(docHashes)));
   await writeFile(join(WEB, "sw.js"), swSrc);
 
   await copyFile("src/manifest.webmanifest", join(WEB, "manifest.webmanifest"));

@@ -495,9 +495,8 @@ the same change that fixes it. As of 2026-12-18, a fix for each line marked
   In review: PR #298 (new close code 4006).
 - **UX audit A1-A8** (December 2026, Fold cover dock, Sections grid, Board
   Drill fold, compact rail, tap targets). In review: PRs #299 and #301.
-- **iOS/WebKit ratchet** (`tools/ios-webkit-baseline.json`): 16 defects and
-  one unbounded `75vh` still tolerated (AUDIT-2026-09 decision 19). The
-  input-zoom and iPad Board Drill entries are in review in PR #299.
+- **iOS/WebKit ratchet** (`tools/ios-webkit-baseline.json`): DONE 2026-12-26, the
+  list is empty (AUDIT-2026-09 decision 19).
 - **AR 710-2 to AR 710-4 pass** (AUDIT-2026-09 decision 9): references remain
   in the 92A board supplement, the 92A scenarios and the supply-discipline
   content pack. In review: PR #302 (AR 710-4, 15 Apr 2026), which also moves
@@ -526,7 +525,7 @@ the same change that fixes it. As of 2026-12-18, a fix for each line marked
 
 The iPhone version is the Home Screen web app. The start-up, file-saving, PDF, launch-image and status-bar work is in CHANGELOG "Unreleased"; `tools/test-ios-home-screen.mjs` guards it with stand-ins for the two things a test browser lacks (the Home Screen flag and the share sheet).
 
-**By hand on the owner's iPhone 17 Pro Max, from the Home Screen icon:** (1) Export backup opens the share sheet, Save to Files works, and GUIDON is still there afterwards; (2) Library, any publication, Original PDF opens every page in the app chosen; (3) a cold start shows the guidon on dark, not a blank screen (export a backup, then remove and re-add the icon first: iOS reads the icon and launch images only when it is added, and removing it can delete progress); (4) on Field Manual the clock and battery are readable; (5) a "Print / Save as PDF" button opens the print sheet. Item 5 is untested: old reports say iOS ignores printing from Home Screen apps, nothing current confirms it, and nothing was changed.
+**By hand on the owner's iPhone 17 Pro Max, from the Home Screen icon:** (1) Export backup opens the share sheet, Save to Files works, and GUIDON is still there afterwards; (2) Library, any publication, Original PDF opens every page in the app chosen; (3) a cold start shows the guidon on dark, not a blank screen (export a backup, then remove and re-add the icon first: iOS reads the icon and launch images only when it is added, and removing it can delete progress); (4) on Field Manual the clock and battery are readable; (5) a "Print / Save as PDF" button opens the print sheet; (6) held sideways, the side menu is clear of the Dynamic Island; (7) after an update is published, reopening the app from its icon offers "Update now". Item 5 is untested: old reports say iOS ignores printing from Home Screen apps, nothing current confirms it, and nothing was changed.
 
 **A native iPhone app.** `ios/App` already builds and runs in the Simulator on every change. Installing it on a phone needs Apple signing, which only the owner can set up:
 - *Apple Developer Program*, 99 USD a year: a signed build could then come from the existing GitHub Mac runners and reach the phone through TestFlight. Still to build: a signed release lane, with the certificate and App Store Connect key kept as repository secrets (the repo holds none today, by design, so that is an owner decision).
