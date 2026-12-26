@@ -247,6 +247,36 @@ await page.locator('[aria-label="Study mode"] .search-chip', { hasText: "Recall 
 await page.waitForSelector("[data-ladder-step]");
 (await snap()).pressed.join() === "easy" ? ok("the saved step is still there after the app is closed and reopened") : bad("step after reload: " + JSON.stringify((await snap()).pressed));
 
+// ---- a second tap while the first is still being saved counts once ----------
+// Both taps would be worked out from the same old streak, so the second save
+// used to write the same (or an opposite) result over the first.
+await page.evaluate(async (id) => { await window.G.db.put("kv", { k: "recall-ladder:" + id, v: { level: "easy", streak: 0 } }); }, CREED);
+await openCreed();
+await page.locator('[aria-label="Study mode"] .search-chip', { hasText: "Recall ladder" }).click();
+await page.waitForSelector("[data-ladder-step]");
+const doubleTap = await page.evaluate(async (id) => {
+  const db = window.G.db, realPut = db.put, saved = [];
+  db.put = async function (store, row) {
+    if (row && row.k === "recall-ladder:" + id) { saved.push(row.v.level + "/" + row.v.streak); await new Promise((r) => setTimeout(r, 150)); }
+    return realPut.apply(db, arguments);
+  };
+  try {
+    document.querySelector('[data-ladder-report="got"]').click();
+    document.querySelector('[data-ladder-report="got"]').click();
+    document.querySelector('[data-ladder-report="miss"]').click();
+    document.querySelector('[data-ladder-step="initials"]').click();
+    await new Promise((r) => setTimeout(r, 700));
+  } finally { db.put = realPut; }
+  return { saved, status: document.querySelector("[data-ladder-status]").textContent };
+}, CREED);
+doubleTap.saved.join() === "easy/1" && /One clean try/.test(doubleTap.status)
+  ? ok("taps that land while a report is still saving are ignored: one save, one clean try")
+  : bad("taps during a save each wrote their own result: " + JSON.stringify(doubleTap));
+await report("got");
+(await snap()).pressed.join() === "medium"
+  ? ok("...and once it is saved the next clean try moves up as usual")
+  : bad("after the quick taps, the next clean try left the ladder on: " + JSON.stringify((await snap()).pressed));
+
 // ---- a damaged saved row must not freeze the ladder -------------------------
 await page.evaluate(async (id) => { await window.G.db.put("kv", { k: "recall-ladder:" + id, v: { level: "not-a-step", streak: "abc" } }); }, CREED);
 await openCreed();

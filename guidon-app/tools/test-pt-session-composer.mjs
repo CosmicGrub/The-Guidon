@@ -148,6 +148,23 @@ check(/Preparation Drill/.test(summaryText), "Monday's card shows \"Session bloc
 const manageText = await page.locator("[data-pt-sessions]").innerText();
 check(new RegExp(SESSION_NAME).test(manageText) && /Manage custom sessions/.test(manageText), "the saved session appears under \"Manage custom sessions\"", "sessions panel: " + JSON.stringify(manageText));
 
+// A delete the device could not save must say so and keep the session.
+await page.evaluate((k) => {
+  const real = window.G.db.setSetting;
+  window.__restoreSet = () => { window.G.db.setSetting = real; };
+  window.G.db.setSetting = function (key) { return key === k ? Promise.reject(new Error("quota (planted)")) : real.apply(this, arguments); };
+  window.__toasts = [];
+  const t = window.G.util.toast;
+  window.G.util.toast = function (m) { window.__toasts.push(String(m)); return t.apply(this, arguments); };
+}, CUSTOM_KEY);
+await clickWhenStable(page, '[data-pt-build-delete="' + customId + '"]');
+await page.locator(".gm-box button", { hasText: /^Delete$/ }).click();
+await until(page, () => window.__toasts.length > 0);
+await until(page, () => !document.querySelector(".gm-box"));
+const afterFailed = await page.evaluate((id) => { window.__restoreSet(); return { toasts: window.__toasts, listed: !!document.querySelector('[data-pt-build-delete="' + id + '"]') }; }, customId);
+check(afterFailed.listed && (await storedCustom()).length === 1 && (await storedPlan()).days.mon.id === customId && /could not save/i.test(afterFailed.toasts.join(" ")),
+  "a delete the device could not save says so and keeps the session and the day that uses it", JSON.stringify(afterFailed));
+
 await clickWhenStable(page, '[data-pt-build-delete="' + customId + '"]');
 const dlg = page.locator(".gm-box");
 await dlg.waitFor({ state: "visible", timeout: 5000 });

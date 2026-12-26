@@ -312,6 +312,16 @@ try {
   check(dry.status === 0 && /Dry run - nothing was written/.test(dry.stdout) && FILES.map((f) => sha(path.join(REAL_ROOT, f))).join() === realBefore, "against the REAL tree the CLI defaults to a dry run, and not one byte of any version file changed");
   const chk = spawnSync(process.execPath, ["tools/bump-version.mjs", "--check"], { encoding: "utf-8" });
   check(chk.status === 0 && /every value agrees/.test(chk.stdout), "bump-version --check agrees with the lint on the real tree");
+  {
+    // --check used to compare each iOS build number with ITSELF, so 99 beside 5 was "every value agrees".
+    const checkCli = () => spawnSync(process.execPath, ["tools/bump-version.mjs", "--check", "--root", root], { encoding: "utf-8" });
+    const planted = (edit) => { const keep = get(pbx); put(pbx, edit(keep)); try { return checkCli(); } finally { put(pbx, keep); } };
+    check(checkCli().status === 0, "bump-version --check passes on the clean fixture");
+    let c = planted((t) => t.replace(/CURRENT_PROJECT_VERSION = \d+;/, "CURRENT_PROJECT_VERSION = 99;"));
+    check(c.status === 1 && /OFF .*CURRENT_PROJECT_VERSION = \d+ +\(expected 99\)/.test(c.stdout), "bump-version --check fails when the two iOS build numbers differ", "--check with iOS builds 99 and another: exit " + c.status + " " + c.stdout.split("\n").filter((l) => /CURRENT/.test(l)).join(" | "));
+    c = planted((t) => t.replace(/\s*CURRENT_PROJECT_VERSION = \d+;/, ""));
+    check(c.status === 1 && /CURRENT_PROJECT_VERSION: found 1 value\(s\), expected 2/.test(c.stdout), "bump-version --check fails when one of the two iOS build numbers is gone", "--check with one iOS build number: exit " + c.status);
+  }
 
   console.log("\n7. The What's New data file: shape, copy rules, the current-version rule and the build's inlining (tools/whats-new-rules.mjs - the one reader for the build, lint-patterns (h) and lint-release-state (d))");
   {

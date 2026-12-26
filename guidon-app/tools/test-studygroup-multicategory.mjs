@@ -462,6 +462,42 @@ try {
   await clickWhen(H, "button.sg-leave");
   await until(() => st(P).then((s) => s && s.terminal));
   await clickWhen(P, "button.sg-leave");
+  await until(() => st(P).then((s) => s === null));
+
+  /* A category this build HAS, but with no cards at this Soldier's Focus
+     tier, is left out of the round just the same - so it is named too. */
+  const gap = await P.evaluate(async () => {
+    const cats = () => new Set(G.store.boardQuestions().map((q) => q.category));
+    const all = [...cats()];
+    for (const t of ["E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8", "E9"]) {
+      await G.store.setSetting("tierFilter", t);
+      const have = cats(), none = all.find((c) => !have.has(c)), some = all.find((c) => have.has(c));
+      if (none && some) return { t, none, some };
+    }
+    return null;
+  });
+  if (!gap) bad("no Focus tier leaves a category empty in this bank, so the tier warning could not be exercised");
+  else {
+    const h4 = await H.evaluate((o) => G.studyGroup.host(o), { mode: "relay", name: "HOST-ONE", categories: [gap.none, gap.some], timerSec: null });
+    await P.evaluate(() => { location.hash = "#/home"; });
+    await sleep(300);
+    await P.evaluate(() => { location.hash = "#/group"; });
+    await until(() => P.evaluate(() => !!document.querySelector("input.sg-join-code")));
+    await P.fill("input.sg-join-code", h4.room);
+    await P.fill("input.sg-join-name", "PEER-NOW");
+    await clickWhen(P, "button.sg-join");
+    await until(() => st(H).then((s) => s && s.pending.length === 1));
+    await clickWhen(H, "button.sg-admit");
+    const gapWarn = await until(() => text(P, ".sg-deck-warn"));
+    gapWarn.hit && gapWarn.value.includes(gap.none) && !gapWarn.value.includes(gap.some) && /Focus tier/.test(gapWarn.value)
+      ? ok("a joiner at Focus tier " + gap.t + " is told which of the host's categories its round leaves out: \"" + gapWarn.value + "\"")
+      : bad("a joiner at Focus tier " + gap.t + " has no " + JSON.stringify(gap.none) + " cards and was told: " + JSON.stringify(gapWarn.value));
+    const hostWarn = await text(H, ".sg-deck-warn");
+    hostWarn === null ? ok("the host, who has cards in both, sees no warning") : bad("host warning: " + JSON.stringify(hostWarn));
+    await clickWhen(H, "button.sg-leave");
+    await until(() => st(P).then((s) => s && s.terminal));
+    await clickWhen(P, "button.sg-leave");
+  }
 
   const flat = noise.map((n, i) => n.map((x) => "page" + i + " " + x)).flat();
   flat.length === 0 ? ok("zero console errors and zero page errors on all three pages") : bad("console noise: " + flat.join(" | "));

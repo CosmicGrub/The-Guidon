@@ -183,7 +183,7 @@ is_transient_detail() {
     if [ "$clause" = "$rest" ]; then rest=""; else rest="${rest#*;}"; fi
     clause="$(printf '%s' "$clause" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
     case "$clause" in
-      "process died after launch"|"never progressed past the launch screen") ;;
+      "process died after launch"|"app never started"|"never progressed past the launch screen") ;;
       *) return 1 ;;
     esac
   done

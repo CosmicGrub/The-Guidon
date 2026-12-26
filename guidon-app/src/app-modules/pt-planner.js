@@ -629,8 +629,10 @@
                 { title:"Delete this session?", okText:"Delete", danger:true });
               if (!go) { del.removeAttribute("aria-disabled"); return; }
               var filtered = customSessions.filter(function (s) { return s.id !== cs.id; });
+              // Not saved means not deleted: it would be back after a restart.
+              // saveCustomSessions() has already said so on screen.
+              if (!(await saveCustomSessions(filtered))) { del.removeAttribute("aria-disabled"); return; }
               customSessions = filtered;
-              await saveCustomSessions(customSessions);
               // Degrade any day/date that pointed at the deleted session
               // right away - the same "unknown id -> plain custom PT" rule
               // normalizeEntry() already applies to a stranger's plan file,
@@ -1049,9 +1051,11 @@
       // on any device, after passing through the same clean-up as a stored
       // plan (normalizePlan) and a confirmation.
       var exp = el("button.btn.ghost", { type:"button", text:"Save plan file to share", "data-pt-export":"1" });
-      exp.addEventListener("click", function () {
-        util.download("guidon-pt-plan.json", JSON.stringify({ schema:PLAN_FILE_SCHEMA, exportedAt:new Date().toISOString(), plan:normalizePlan(plan), leaderChecklist:LEADER_CHECKLIST }, null, 2), "application/json");
-        say("Plan file saved. Send it to your Soldiers; they open it from PT Planner with Open a shared plan file.");
+      exp.addEventListener("click", async function () {
+        var saved = await util.download("guidon-pt-plan.json", JSON.stringify({ schema:PLAN_FILE_SCHEMA, exportedAt:new Date().toISOString(), plan:normalizePlan(plan), leaderChecklist:LEADER_CHECKLIST }, null, 2), "application/json");
+        say(saved === false ? util.notSaved("Couldn't save the plan file. Try again.")
+          : saved === "cancelled" ? "Plan file made, but not shared. Tap the button again to choose where it goes."
+          : "Plan file saved. Send it to your Soldiers; they open it from PT Planner with Open a shared plan file.");
       });
       var fileIn = el("input", { type:"file", accept:"application/json,.json", style:"display:none", "aria-hidden":"true", tabIndex:"-1", "data-pt-import-file":"1" });
       var imp = el("button.btn.ghost", { type:"button", text:"Open a shared plan file", "data-pt-import":"1" });
@@ -1079,7 +1083,7 @@
         if (st) st.textContent = "Shared plan opened. It is now this device's PT plan.";
       });
       var sheet = el("button.btn.ghost", { type:"button", text:"Save leader sheet (text)", "data-pt-export-sheet":"1" });
-      sheet.addEventListener("click", function () {
+      sheet.addEventListener("click", async function () {
         var lines = ["GUIDON PT PLAN", ""];
         DAY_KEYS.forEach(function (k, i) { var e = plan.days[k]; lines.push(DAY_NAMES[i] + ": " + e.title + " [" + effortLabel(e.effort) + "]"); });
         var changedDates = Object.keys(plan.overrides || {}).sort();
@@ -1090,7 +1094,10 @@
         lines.push("", "LEADER CHECKLIST");
         LEADER_CHECKLIST.forEach(function (x, i) { lines.push((i+1) + ". " + x); });
         lines.push("", "Planning aid only. Current unit policy, approved risk controls, and qualified medical/safety guidance control.");
-        util.download("guidon-pt-leader-sheet.txt", lines.join("\n"), "text/plain");
+        var saved = await util.download("guidon-pt-leader-sheet.txt", lines.join("\n"), "text/plain");
+        say(saved === false ? util.notSaved("Couldn't save the leader sheet. Try again.")
+          : saved === "cancelled" ? "Leader sheet made, but not shared. Tap the button again to choose where it goes."
+          : "Leader sheet saved.");
       });
       stage.appendChild(el("div.btn-row", {}, [rebalance, shuffle, schedule]));
       stage.appendChild(el("div.panel", { "data-pt-share":"1" }, [
