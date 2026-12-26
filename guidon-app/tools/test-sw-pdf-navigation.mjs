@@ -154,6 +154,43 @@ try {
     }
   }
 
+  // ---- 3d. a saved PDF outlives an update, until its own contents change ----
+  {
+    const text = readFileSync(path.join(overlay, "sw.js"), "utf8");
+    const docsLiteral = text.match(/const DOCS = (JSON\.parse\(".*"\));/)[1];
+    const file = PDF_PATH.slice("docs/".length);
+    const docs = vm.runInNewContext(docsLiteral, { JSON });
+    check(/^[0-9a-f]{12}$/.test(docs[file] || ""), "the built worker knows the content hash of the Library's PDFs", () => JSON.stringify(docs).slice(0, 200));
+    // One device's saved caches, shared by successive versions of the worker.
+    const store = new Map();
+    const keyOf = (r) => (typeof r === "string" ? new URL(r, "http://app.test/").href : r.url);
+    const open = async (name) => {
+      if (!store.has(name)) store.set(name, new Map());
+      const m = store.get(name);
+      return { put: async (r, res) => { m.set(keyOf(r), res); }, keys: async () => [...m.keys()].map((url) => ({ url })), delete: async (r) => m.delete(keyOf(r)) };
+    };
+    const caches = {
+      open, keys: async () => [...store.keys()], delete: async (n) => store.delete(n),
+      match: async (r, o = {}) => { for (const [n, m] of store) if ((!o.cacheName || o.cacheName === n) && m.has(keyOf(r))) return m.get(keyOf(r)); },
+    };
+    const version = async (name, hash, network) => {
+      const handlers = {};
+      const src = text.replace(/const VERSION = "[^"]*"/, 'const VERSION = "' + name + '"').replace(docsLiteral, JSON.stringify({ [file]: hash }));
+      vm.runInNewContext(src, { self: { addEventListener: (t, f) => { handlers[t] = f; }, location: new URL("http://app.test/sw.js"), clients: { claim: async () => {} } },
+        caches, fetch: async () => { if (!network) throw new TypeError("offline"); return network; }, URL, JSON, Request, Response, Promise, console });
+      let active; handlers.activate({ waitUntil: (p) => { active = p; } }); await active;
+      let given; handlers.fetch({ request: new Request("http://app.test/" + PDF_PATH), respondWith: (p) => { given = p; } });
+      return given;
+    };
+    const pdf = (edition) => ({ status: 200, type: "basic", edition, clone() { return this; } });
+    await open("guidon-old");
+    await version("v1", "aaaaaaaaaaaa", pdf("first"));
+    const kept = await version("v2", "aaaaaaaaaaaa", null);
+    check(kept.edition === "first" && !store.has("guidon-old"), "a saved PDF still opens with no signal after GUIDON updates (older app caches are still cleared)", () => JSON.stringify([kept.status, [...store.keys()]]));
+    const fresh = await version("v3", "bbbbbbbbbbbb", pdf("second"));
+    check(fresh.edition === "second" && store.get("guidon-docs").size === 1, "a PDF whose contents changed is fetched again, and the old edition is dropped", () => JSON.stringify([fresh.edition, [...store.get("guidon-docs").keys()]]));
+  }
+
   // ---- 4. the honest path: the app's own address still opens, offline, in every form ----
   await context.setOffline(true);
   for (const [label, target] of [
@@ -174,10 +211,8 @@ try {
   check(!shown.app, "an unsaved document offline does not open the app inside itself", "the unsaved document opened the app");
   check(/not saved on this device/i.test(said) && /connect/i.test(said),
     "an unsaved document offline says so in plain words and how to fix it", () => "the page said: " + JSON.stringify(said.slice(0, 200)));
-  // The promise is true only as far as it goes: every saved document is dropped when GUIDON next updates (the new
-  // worker's activate deletes each older guidon-* cache), so "it will open without a signal after that" - forever - was not.
-  check(/it will open without a signal until GUIDON next updates\./.test(said) && !/without a signal after that/i.test(said),
-    "...and says how long that lasts: \"until GUIDON next updates\", not a forever it cannot keep", () => "the page said: " + JSON.stringify(said.slice(0, 300)));
+  // True since saved PDFs outlive updates (3d above); before that every update deleted them and this had to say so.
+  check(/it will open without a signal after that\./.test(said), "...and says it then stays saved", () => "the page said: " + JSON.stringify(said.slice(0, 300)));
   await context.setOffline(false);
 
   // The browser logs its own line for a document it could not fetch while offline;

@@ -12,7 +12,7 @@
     "mos": 164,
     "cmfs": 27,
     "warrantFeederPaths": 26,
-    "creeds": 19,
+    "creeds": 16,
     "prtDrills": 6,
     "prtExercises": 33,
     "courses": 26,
@@ -364,6 +364,18 @@
           "figure": "board.byCategory[\"TC 4-02.1\"]",
           "from": 19,
           "to": 0
+        }
+      ]
+    },
+    {
+      "date": "2026-12-26",
+      "appVersion": "1.18.1",
+      "reason": "Night Stalker Creed, Combat Medic Prayer and Cadet Creed taken out until a rights record is found (audit decision 6, owner approved 2026-12-26)",
+      "drops": [
+        {
+          "figure": "totals.creeds",
+          "from": 19,
+          "to": 16
         }
       ]
     }
