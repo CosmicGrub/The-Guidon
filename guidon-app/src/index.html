@@ -7185,6 +7185,45 @@ window.G = window.G || {};
     }
   };
 
+  // An app opened from the Home Screen icon on iPhone or iPad. The flag is
+  // Apple's own; the touch check keeps a Mac web app, whose downloads work, out.
+  util.isIosHomeScreen = function () {
+    return window.navigator.standalone === true && navigator.maxTouchPoints > 0;
+  };
+
+  // Saving a file from an iOS Home Screen app. A blob <a download> there does
+  // not save: iOS covers the app with a file preview that has no way back, and
+  // the Soldier has to force-quit GUIDON (WebKit bugs 290847 and 275288). The
+  // share sheet does work, and offers Save to Files, AirDrop, Mail and the rest.
+  // Resolves true once a destination took the file and false when nothing was
+  // saved - closing the sheet included, because unlike Android there is no copy
+  // left behind, and a backup nobody kept must not be reported as made.
+  // iOS opens the sheet only shortly after a tap. When preparing the file took
+  // longer than that, a dialog asks for the one more tap it needs.
+  util._iosHomeSave = async function (name, blob) {
+    let file = new File([blob], name, { type: blob.type });
+    const can = (f) => { try { return !!(navigator.share && navigator.canShare && navigator.canShare({ files: [f] })); } catch (e) { return false; } };
+    if (!can(file)) file = new File([blob], name, { type: "text/plain" });
+    if (!can(file)) return false;
+    try {
+      await navigator.share({ files: [file] });
+      return true;
+    } catch (e) {
+      if (!e || e.name !== "NotAllowedError" || !G.modal) return false;
+    }
+    let shared = Promise.resolve(false);
+    const go = await G.modal.confirm(name + " is ready. Choose where to save it.", {
+      title: "Save file", okText: "Save file",
+      onAccept: () => { shared = navigator.share({ files: [file] }).then(() => true, () => false); },
+    });
+    return go ? shared : false;
+  };
+
+  // What to say when a save comes back false. In the iPhone Home Screen app that
+  // is nearly always the Soldier closing the share sheet, which is not a fault
+  // to "try again" over; everywhere else the caller's own words stand.
+  util.notSaved = function (text) { return util.isIosHomeScreen() ? "Not saved." : text; };
+
   // Both resolve once Filesystem.writeFile (+ Share.share, on the native
   // branch) actually finish, not the instant the call is made — see task
   // #202: every native caller previously announced "downloaded" the instant
@@ -7199,6 +7238,7 @@ window.G = window.G || {};
   util.download = function (name, text, mime) {
     if (G.native && G.native.isNative && G.native.isNative()) { return util._nativeSave(name, text, false); }
     const blob = new Blob([text], { type: mime || "application/json" });
+    if (util.isIosHomeScreen()) return util._iosHomeSave(name, blob);
     const url = URL.createObjectURL(blob);
     const a = util.el("a", { href: url, download: name });
     document.body.appendChild(a); a.click(); a.remove();
@@ -7218,6 +7258,7 @@ window.G = window.G || {};
       return util._nativeSave(name, btoa(bin), true);
     }
     const blob = new Blob([arr], { type: mime || "application/pdf" });
+    if (util.isIosHomeScreen()) return util._iosHomeSave(name, blob);
     const url = URL.createObjectURL(blob);
     const a = util.el("a", { href: url, download: name });
     document.body.appendChild(a); a.click(); a.remove();
@@ -7274,7 +7315,7 @@ window.G = window.G || {};
       util.download(safeName + ".html", doc, "text/html").then((ok) => {
         if (!util.toast) return;
         if (ok === "cancelled") util.toast("Report saved to device — share cancelled.");
-        else util.toast(ok ? "Report saved — open it to view or print." : "Couldn't save the report. Try again.");
+        else util.toast(ok ? "Report saved — open it to view or print." : util.notSaved("Couldn't save the report. Try again."));
       });
       return;
     }
@@ -20389,7 +20430,7 @@ window.G = window.G || {};
           const all = store.userScenarios();
           if (!all.length) { util.toast("No authored scenarios to export."); return; }
           util.download("guidon-authored-" + new Date().toISOString().slice(0,10) + ".json", JSON.stringify(all, null, 2)).then((ok) => {
-            util.toast(ok ? "Exported " + all.length + " scenario(s)." : "Export failed — try again.");
+            util.toast(ok ? "Exported " + all.length + " scenario(s)." : util.notSaved("Export failed — try again."));
           });
         } }),
       ]));
@@ -20405,7 +20446,7 @@ window.G = window.G || {};
           el("div.meta", { text: (sc.tier || []).join(", ") + "  ·  " + Object.keys(sc.nodes || {}).length + " nodes  ·  id: " + sc.id }),
           el("div.btn-row", { style: "margin-top:10px" }, [
             el("button.btn.sm", { text: "Edit", onclick: () => openEditor(mount, sc, back) }),
-            el("button.btn.sm.ghost", { text: "Export", onclick: () => util.download(sc.id + ".json", JSON.stringify(sc, null, 2)).then((ok) => util.toast(ok ? "Exported " + sc.id + "." : "Export failed — try again.")) }),
+            el("button.btn.sm.ghost", { text: "Export", onclick: () => util.download(sc.id + ".json", JSON.stringify(sc, null, 2)).then((ok) => util.toast(ok ? "Exported " + sc.id + "." : util.notSaved("Export failed — try again."))) }),
             el("button.btn.sm", { gi: "play", giSize: 13, text: "Test", onclick: () => {
               const player = el("div"); mount.style.display = "none";
               document.getElementById("route").appendChild(player);
@@ -23488,7 +23529,7 @@ window.G = window.G || {};
           var bin = atob(window.GUIDON_DA4856_MAR2023_B64), len = bin.length, bytes = new Uint8Array(len);
           for (var i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
           util.downloadBinary("DA4856_MAR2023_current.pdf", bytes, "application/pdf").then(function (ok) {
-            if (util.toast) util.toast(ok ? "MAR 2023 form downloaded" : "Couldn't save the form — try again");
+            if (util.toast) util.toast(ok ? "MAR 2023 form downloaded" : util.notSaved("Couldn't save the form — try again"));
           });
         } catch (e) { if (util.toast) util.toast("Couldn't save the form — try again"); }
       });
@@ -24270,7 +24311,7 @@ window.G = window.G || {};
     const blob = { app: "GUIDON", kind: "idp", version: "0.60.0", exportedAt: new Date().toISOString(), goals: goals };
     if (util.download) {
       util.download("guidon-idp.json", JSON.stringify(blob, null, 2)).then((ok) => {
-        if (util.toast) util.toast(ok ? "IDP exported" : "Export failed — try again");
+        if (util.toast) util.toast(ok ? "IDP exported" : util.notSaved("Export failed — try again"));
       });
     } else {
       const a = document.createElement("a");
@@ -29573,7 +29614,9 @@ window.G = window.G || {};
       let resolveVal = opts.prompt ? null : false;
       const trap = util.modalTrap(back, box, () => resolve(resolveVal));
       function closeWith(val) { resolveVal = val; trap.close(); }
-      function accept() { closeWith(opts.prompt ? (input ? input.value : "") : true); }
+      // opts.onAccept runs inside the tap itself, for a browser call that is only
+      // allowed there (iOS's share sheet, util._iosHomeSave).
+      function accept() { if (opts.onAccept) opts.onAccept(); closeWith(opts.prompt ? (input ? input.value : "") : true); }
       // opts.focusCancel: for a confirm that overwrites something (restoring a
       // backup is one), the dialog opens on Cancel, so an Enter pressed out of
       // habit backs out instead of going through. Enter on the focused Cancel
@@ -30572,7 +30615,7 @@ window.G = window.G || {};
                   const safeKey = badRow.k.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "entry";
                   const name = "guidon-kv-" + safeKey + "-" + new Date().toISOString().slice(0, 10) + ".json";
                   util.download(name, payload).then((ok) => {
-                    util.toast && util.toast(ok ? "Downloaded " + badRow.k + "." : "Download failed — try again.");
+                    util.toast && util.toast(ok ? "Downloaded " + badRow.k + "." : util.notSaved("Download failed — try again."));
                   });
                 });
                 item.appendChild(dlBtn);
@@ -30753,7 +30796,7 @@ window.G = window.G || {};
       healDlBtn.addEventListener("click", async () => {
         const all = await G.selfheal.recent();
         util.download("guidon-selfheal-log-" + new Date().toISOString().slice(0, 10) + ".json", JSON.stringify(all, null, 2)).then((ok) => {
-          util.toast && util.toast(ok ? "Downloaded " + all.length + " entr" + (all.length === 1 ? "y" : "ies") + "." : "Download failed — try again.");
+          util.toast && util.toast(ok ? "Downloaded " + all.length + " entr" + (all.length === 1 ? "y" : "ies") + "." : util.notSaved("Download failed — try again."));
         });
       });
       heal.appendChild(healToggle);
@@ -33623,7 +33666,7 @@ window.G = window.G || {};
       try {
         // "cancelled" (Android): the file was written but the share sheet was backed out of, so
         // there is no file the Soldier can reach yet - it is not "ready".
-        util.toast && util.toast(saved === false ? "Couldn't make the calendar file. Try again."
+        util.toast && util.toast(saved === false ? util.notSaved("Couldn't make the calendar file. Try again.")
           : saved === "cancelled" ? "Calendar file made, but not shared. Tap the button again to choose where it goes."
           : file.events + (file.events === 1 ? " date" : " dates") + " ready — open the file in your calendar app." + leftOut, saved === false ? undefined : 5000);
       } catch (e) {}
