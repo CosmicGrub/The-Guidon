@@ -1,0 +1,243 @@
+import XCTest
+
+/// Opens every practice mode and tool, uses it once and keeps a screenshot.
+@MainActor
+final class SectionTests: XCTestCase {
+    private var app: XCUIApplication!
+
+    override func setUp() async throws {
+        continueAfterFailure = false
+        app = XCUIApplication()
+        launch()
+    }
+
+    private func launch(_ extra: [String] = []) {
+        app.launchArguments = ["-resetForUITests"] + extra
+        app.launch()
+        XCTAssertTrue(app.buttons["startStudy"].waitForExistence(timeout: 20))
+    }
+
+    private func shoot(_ name: String) {
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    private func tap(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(element.waitForExistence(timeout: 15), "\(element) never appeared", file: file, line: line)
+        for _ in 0..<8 where !element.isHittable { app.swipeUp() }
+        element.tap()
+    }
+
+    /// Lists only build the rows near the screen, so look further down when one is missing.
+    private func open(_ title: String, file: StaticString = #filePath, line: UInt = #line) {
+        let row = app.staticTexts[title].firstMatch
+        _ = row.waitForExistence(timeout: 8)
+        for _ in 0..<10 where !(row.exists && row.isHittable) { app.swipeUp() }
+        XCTAssertTrue(row.exists, "\(title) was not in the list", file: file, line: line)
+        row.tap()
+    }
+
+    private func back() { app.navigationBars.buttons.element(boundBy: 0).tap() }
+    private func wait(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(element.waitForExistence(timeout: 20), "\(element) never appeared", file: file, line: line)
+    }
+
+    func testQuiz() {
+        app.tabBars.buttons["Board"].tap()
+        open("Quiz")
+        wait(app.buttons["startQuiz"])
+        shoot("21-quiz-setup")
+        app.buttons["startQuiz"].tap()
+        for i in 0..<50 where !app.staticTexts["quizScore"].exists {
+            tap(app.buttons["option-0"])
+            wait(app.buttons["quizNext"])
+            if i == 0 { shoot("22-quiz-answer") }
+            app.buttons["quizNext"].tap()
+        }
+        wait(app.staticTexts["quizScore"])
+        shoot("23-quiz-review")
+    }
+
+    func testRapidFire() {
+        app.tabBars.buttons["Board"].tap()
+        open("Rapid Fire")
+        wait(app.buttons["startRapidFire"])
+        shoot("24-rapid-setup")
+        tap(app.buttons["startRapidFire"])
+        tap(app.buttons["rapidGo"])
+        tap(app.buttons["rapidReveal"])
+        wait(app.buttons["rapidCorrect"])
+        shoot("25-rapid-card")
+        app.buttons["rapidCorrect"].tap()
+        tap(app.buttons["rapidEnd"])
+        wait(app.staticTexts["1 right"])
+        shoot("26-rapid-recap")
+    }
+
+    func testMockBoard() {
+        app.tabBars.buttons["Board"].tap()
+        open("Mock Board")
+        wait(app.buttons["startMockBoard"])
+        shoot("27-mock-board-setup")
+        tap(app.buttons["startMockBoard"])
+        wait(app.buttons["boardContinue"])
+        shoot("28-mock-board-reporting")
+        app.buttons["boardContinue"].tap()
+        for i in 0..<30 where !app.buttons["boardContinue"].exists {
+            tap(app.buttons["boardReveal"])
+            wait(app.buttons["board-score-2"])
+            if i == 0 { shoot("29-mock-board-answer") }
+            app.buttons["board-score-\(i % 3)"].tap()
+            _ = app.buttons["boardReveal"].waitForExistence(timeout: 2)
+        }
+        wait(app.buttons["boardContinue"])
+        shoot("30-mock-board-ratings")
+        app.buttons["boardContinue"].tap()
+        wait(app.staticTexts["boardScore"])
+        shoot("31-mock-board-review")
+    }
+
+    func testCalculators() {
+        app.tabBars.buttons["Tools"].tap()
+        wait(app.staticTexts["AFT calculator"])
+        shoot("32-tools")
+        open("AFT calculator")
+        wait(app.staticTexts["aftTotal"])
+        shoot("33-aft")
+        back()
+        open("Promotion points")
+        wait(app.staticTexts["promotionTotal"])
+        shoot("34-promotion")
+        back()
+        open("PRT drills")
+        wait(app.navigationBars["PRT drills"])
+        shoot("35-drills")
+        back()
+        open("Records check")
+        wait(app.navigationBars["Records check"])
+        shoot("36-records")
+        back()
+        open("MOS finder")
+        wait(app.navigationBars["MOS finder"])
+        shoot("37-mos")
+    }
+
+    func testFormDraft() {
+        app.tabBars.buttons["Tools"].tap()
+        open("Forms")
+        wait(app.navigationBars["Forms"])
+        shoot("38-forms")
+        app.cells.element(boundBy: 0).tap()
+        wait(app.buttons["startDraft"])
+        shoot("39-form-guide")
+        app.buttons["startDraft"].tap()
+        let name = app.textFields["Name this draft"]
+        tap(name)
+        name.typeText("Test draft")
+        shoot("40-form-editor")
+    }
+
+    func testCounseling() {
+        app.tabBars.buttons["Tools"].tap()
+        open("Counseling")
+        wait(app.navigationBars["Counseling"])
+        shoot("41-counseling")
+        app.cells.element(boundBy: 0).tap()
+        wait(app.textFields["Last name"])
+        shoot("42-counseling-builder")
+    }
+
+    func testLibrary() {
+        app.tabBars.buttons["Reference"].tap()
+        open("Army publications")
+        wait(app.navigationBars["Army publications"])
+        shoot("43-library")
+        app.cells.element(boundBy: 0).tap()
+        let field = app.searchFields.firstMatch
+        wait(field)
+        sleep(2)
+        shoot("44-library-page")
+        field.tap()
+        field.typeText("leader")
+        sleep(2)
+        shoot("45-library-search")
+    }
+
+    func testDarkAndLargeText() {
+        app.terminate()
+        launch(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL", "-appearance", "dark"])
+        app.tabBars.buttons["Tools"].tap()
+        sleep(1)
+        shoot("46-tools-dark-large-text")
+        open("AFT calculator")
+        wait(app.staticTexts["aftTotal"])
+        shoot("47-aft-dark-large-text")
+        app.tabBars.buttons["Board"].tap()
+        open("Quiz")
+        tap(app.buttons["startQuiz"])
+        tap(app.buttons["option-0"])
+        wait(app.buttons["quizNext"])
+        XCTAssertTrue(app.buttons["quizNext"].isHittable)
+        shoot("48-quiz-dark-large-text")
+    }
+
+    // MARK: Study Rooms, against the web app's own host (tools/host-test-rooms.mjs)
+
+    private func joinRoom(_ variable: String) throws {
+        let link = try XCTUnwrap(ProcessInfo.processInfo.environment[variable], "start tools/host-test-rooms.mjs first")
+        app.tabBars.buttons["Board"].tap()
+        open("Study Rooms")
+        let field = app.descendants(matching: .any)["roomLink"].firstMatch
+        tap(field)
+        field.typeText(link)
+        let name = app.textFields["roomName"]
+        tap(name)
+        name.typeText("PFC Test")
+        shoot(variable == "ROOM_PLAIN" ? "50-room-join" : "55-room-join-secure")
+        tap(app.buttons["joinRoom"])
+        wait(app.buttons["roomReady"])
+    }
+
+    func testJoinABoardRoom() throws {
+        try joinRoom("ROOM_PLAIN")
+        shoot("51-room-lobby")
+        app.buttons["roomReady"].tap()
+        for i in 0..<2 {
+            tap(app.buttons["roomAnswered"])
+            wait(app.buttons["room-score-2"])
+            if i == 0 { shoot("52-room-answer") }
+            app.buttons["room-score-2"].tap()
+        }
+        wait(app.staticTexts["roomRecap"])
+        shoot("53-room-recap")
+    }
+
+    func testJoinASecureRelayRoom() throws {
+        try joinRoom("ROOM_SECURE")
+        app.buttons["roomReady"].tap()
+        wait(app.buttons["roomStartRound"])
+        shoot("56-room-my-turn")
+        app.buttons["roomStartRound"].tap()
+        tap(app.buttons["rapidGo"])
+        tap(app.buttons["rapidReveal"])
+        tap(app.buttons["rapidCorrect"])
+        tap(app.buttons["rapidEnd"])
+        tap(app.buttons["Done"])
+        wait(app.staticTexts["roomRecap"])
+        shoot("57-room-relay-recap")
+        XCTAssertTrue(app.staticTexts["PFC Test (you), 1"].exists || app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'PFC Test' AND label CONTAINS '1'")).firstMatch.exists)
+    }
+
+    func testRoomLinkProblemsAreExplained() {
+        app.tabBars.buttons["Board"].tap()
+        open("Study Rooms")
+        let field = app.descendants(matching: .any)["roomLink"].firstMatch
+        tap(field)
+        field.typeText("alpha bravo 42")
+        tap(app.buttons["joinRoom"])
+        wait(app.staticTexts["roomProblem"])
+        shoot("54-room-problem")
+    }
+}

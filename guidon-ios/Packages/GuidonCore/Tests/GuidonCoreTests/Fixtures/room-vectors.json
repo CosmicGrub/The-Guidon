@@ -1,0 +1,692 @@
+{
+ "rooms": [
+  {
+   "room": "ALPHA-BRAVO-42",
+   "name": "PFC Guest",
+   "fingerprint": "GUESTAAA",
+   "steps": [
+    {
+     "send": "hello",
+     "value": null,
+     "wire": {
+      "to": null,
+      "f": {
+       "v": 1,
+       "t": "hello",
+       "room": "ALPHA-BRAVO-42",
+       "seq": 0,
+       "from": "GUESTAAA",
+       "body": {
+        "name": "PFC Guest",
+        "bankSig": "guest"
+       }
+      }
+     }
+    },
+    {
+     "receive": "{\"to\":\"GUESTAAA\",\"f\":{\"v\":1,\"t\":\"admit\",\"room\":\"ALPHA-BRAVO-42\",\"seq\":0,\"from\":\"HOSTAAAA\",\"body\":{\"pending\":true}}}",
+     "replies": [],
+     "view": {
+      "join": "pending",
+      "seq": 0,
+      "seatNo": null,
+      "phase": "lobby",
+      "mode": null,
+      "turnSeat": null,
+      "question": null,
+      "answer": null,
+      "locked": false,
+      "seats": []
+     }
+    },
+    {
+     "receive": "{\"to\":\"GUESTAAA\",\"f\":{\"v\":1,\"t\":\"welcome\",\"room\":\"ALPHA-BRAVO-42\",\"seq\":1,\"from\":\"HOSTAAAA\",\"body\":{\"seatNo\":2,\"token\":\"TOKENBAAAAAAAAAA\",\"snapshot\":{\"phase\":\"lobby\",\"mode\":\"board\",\"seq\":1,\"room\":\"ALPHA-BRAVO-42\",\"hostSeat\":1,\"cardId\":null,\"cardText\":null,\"turnSeat\":null,\"lock\":null,\"deadline\":null,\"round\":{\"idx\":0,\"total\":2},\"seats\":[{\"seatNo\":1,\"name\":\"SGT Host\",\"fp\":\"HOSTAAAA\",\"score\":0,\"online\":true,\"ready\":true,\"done\":false},{\"seatNo\":2,\"name\":\"PFC Guest\",\"fp\":\"GUESTAAA\",\"score\":0,\"online\":true,\"ready\":false,\"done\":false}],\"bankSig\":\"bank:2:x\",\"deck\":{\"category\":null,\"timerSec\":null}},\"hold\":60}}}",
+     "replies": [],
+     "view": {
+      "join": "seated",
+      "seq": 1,
+      "seatNo": 2,
+      "phase": "lobby",
+      "mode": "board",
+      "turnSeat": null,
+      "question": null,
+      "answer": null,
+      "locked": false,
+      "seats": [
+       "SGT Host|0|true|false|true",
+       "PFC Guest|0|false|false|true"
+      ]
+     }
+    },
+    {
+     "receive": "{\"to\":\"GUESTAAA\",\"f\":{\"v\":1,\"t\":\"snapshot\",\"room\":\"ALPHA-BRAVO-42\",\"seq\":1,\"from\":\"HOSTAAAA\",\"body\":{\"snapshot\":{\"phase\":\"lobby\",\"mode\":\"board\",\"seq\":1,\"room\":\"ALPHA-BRAVO-42\",\"hostSeat\":1,\"cardId\":null,\"cardText\":null,\"turnSeat\":null,\"lock\":null,\"deadline\":null,\"round\":{\"idx\":0,\"total\":2},\"seats\":[{\"seatNo\":1,\"name\":\"SGT Host\",\"fp\":\"HOSTAAAA\",\"score\":0,\"online\":true,\"ready\":true,\"done\":false},{\"seatNo\":2,\"name\":\"PFC Guest\",\"fp\":\"GUESTAAA\",\"score\":0,\"online\":true,\"ready\":false,\"done\":false}],\"bankSig\":\"bank:2:x\",\"deck\":{\"category\":null,\"timerSec\":null}}}}}",
+     "replies": [],
+     "view": {
+      "join": "seated",
+      "seq": 1,
+      "seatNo": 2,
+      "phase": "lobby",
+      "mode": "board",
+      "turnSeat": null,
+      "question": null,
+      "answer": null,
+      "locked": false,
+      "seats": [
+       "SGT Host|0|true|false|true",
+       "PFC Guest|0|false|false|true"
+      ]
+     }
+    },
+    {
+     "receive": "{\"to\":\"GUESTAAA\",\"f\":{\"v\":1,\"t\":\"snapshot\",\"room\":\"ALPHA-BRAVO-42\",\"seq\":2,\"from\":\"HOSTAAAA\",\"body\":{\"snapshot\":{\"phase\":\"lobby\",\"mode\":\"board\",\"seq\":2,\"room\":\"ALPHA-BRAVO-42\",\"hostSeat\":1,\"cardId\":null,\"cardText\":null,\"turnSeat\":null,\"lock\":null,\"deadline\":null,\"round\":{\"idx\":0,\"total\":2},\"seats\":[{\"seatNo\":1,\"name\":\"SGT Host\",\"fp\":\"HOSTAAAA\",\"score\":0,\"online\":true,\"ready\":true,\"done\":false},{\"seatNo\":2,\"name\":\"PFC Guest\",\"fp\":\"GUESTAAA\",\"score\":0,\"online\":true,\"ready\":false,\"done\":false},{\"seatNo\":3,\"name\":\"SPC Other\",\"fp\":\"GUESTBBB\",\"score\":0,\"online\":true,\"ready\":false,\"done\":false}],\"bankSig\":\"bank:2:x\",\"deck\":{\"category\":null,\"timerSec\":null}}}}}",
+     "replies": [],
+     "view": {
+      "join": "seated",
+      "seq": 2,
+      "seatNo": 2,
+      "phase": "lobby",
+      "mode": "board",
+      "turnSeat": null,
+      "question": null,
+      "answer": null,
+      "locked": false,
+      "seats": [
+       "SGT Host|0|true|false|true",
+       "PFC Guest|0|false|false|true",
+       "SPC Other|0|false|false|true"
+      ]
+     }
+    },
+    {
+     "send": "ready",
+     "value": null,
+     "wire": {
+      "to": null,
+      "f": {
+       "v": 1,
+       "t": "intent",
+       "room": "ALPHA-BRAVO-42",
+       "seq": 2,
+       "from": "GUESTAAA",
+       "body": {
+        "kind": "ready"
+       }
+      }
+     }
+    },
+    {
+     "receive": "{\"to\":\"GUESTAAA\",\"f\":{\"v\":1,\"t\":\"snapshot\",\"room\":\"ALPHA-BRAVO-42\",\"seq\":3,\"from\":\"HOSTAAAA\",\"body\":{\"snapshot\":{\"phase\":\"lobby\",\"mode\":\"board\",\"seq\":3,\"room\":\"ALPHA-BRAVO-42\",\"hostSeat\":1,\"cardId\":null,\"cardText\":null,\"turnSeat\":null,\"lock\":null,\"deadline\":null,\"round\":{\"idx\":0,\"total\":2},\"seats\":[{\"seatNo\":1,\"name\":\"SGT Host\",\"fp\":\"HOSTAAAA\",\"score\":0,\"online\":true,\"ready\":true,\"done\":false},{\"seatNo\":2,\"name\":\"PFC Guest\",\"fp\":\"GUESTAAA\",\"score\":0,\"online\":true,\"ready\":true,\"done\":false},{\"seatNo\":3,\"name\":\"SPC Other\",\"fp\":\"GUESTBBB\",\"score\":0,\"online\":true,\"ready\":false,\"done\":false}],\"bankSig\":\"bank:2:x\",\"deck\":{\"category\":null,\"timerSec\":null}}}}}",
+     "replies": [],
+     "view": {
+      "join": "seated",
+      "seq": 3,
+      "seatNo": 2,
+      "phase": "lobby",
+      "mode": "board",
+      "turnSeat": null,
+      "question": null,
+      "answer": null,
+      "locked": false,
+      "seats": [
+       "SGT Host|0|true|false|true",
+       "PFC Guest|0|true|false|true",
+       "SPC Other|0|false|false|true"
+      ]
+     }
+    },
+    {
+     "receive": "{\"to\":\"GUESTAAA\",\"f\":{\"v\":1,\"t\":\"ping\",\"room\":\"ALPHA-BRAVO-42\",\"seq\":3,\"from\":\"HOSTAAAA\",\"body\":{\"n\":7}}}",
+     "replies": [
+      {
+       "to": null,
+       "f": {
+        "v": 1,
+        "t": "pong",
+        "room": "ALPHA-BRAVO-42",
+        "seq": 3,
+        "from": "GUESTAAA",
+        "body": {
+         "n": 7
+        }
+       }
+      }
+     ],
+     "view": {
+      "join": "seated",
+      "seq": 3,
+      "seatNo": 2,
+      "phase": "lobby",
+      "mode": "board",
+      "turnSeat": null,
+      "question": null,
+      "answer": null,
+      "locked": false,
+      "seats": [
+       "SGT Host|0|true|false|true",
+       "PFC Guest|0|true|false|true",
+       "SPC Other|0|false|false|true"
+      ]
+     }
+    },
+    {
+     "receive": "{\"to\":\"GUESTAAA\",\"f\":{\"v\":1,\"t\":\"snapshot\",\"room\":\"ALPHA-BRAVO-42\",\"seq\":4,\"from\":\"HOSTAAAA\",\"body\":{\"snapshot\":{\"phase\":\"play\",\"mode\":\"board\",\"seq\":4,\"room\":\"ALPHA-BRAVO-42\",\"hostSeat\":1,\"cardId\":\"c1\",\"cardText\":{\"q\":\"What is the first question?\",\"a\":\"The first answer — with a dash.\",\"category\":\"Leadership\",\"kind\":\"text\"},\"turnSeat\":2,\"lock\":null,\"deadline\":null,\"round\":{\"idx\":0,\"total\":2},\"seats\":[{\"seatNo\":1,\"name\":\"SGT Host\",\"fp\":\"HOSTAAAA\",\"score\":0,\"online\":true,\"ready\":true,\"done\":false},{\"seatNo\":2,\"name\":\"PFC Guest\",\"fp\":\"GUESTAAA\",\"score\":0,\"online\":true,\"ready\":true,\"done\":false},{\"seatNo\":3,\"name\":\"SPC Other\",\"fp\":\"GUESTBBB\",\"score\":0,\"online\":true,\"ready\":false,\"done\":false}],\"bankSig\":\"bank:2:x\",\"deck\":{\"category\":null,\"timerSec\":null}}}}}",
+     "replies": [],
+     "view": {
+      "join": "seated",
+      "seq": 4,
+      "seatNo": 2,
+      "phase": "play",
+      "mode": "board",
+      "turnSeat": 2,
+      "question": "What is the first question?",
+      "answer": "The first answer — with a dash.",
+      "locked": false,
+      "seats": [
+       "SGT Host|0|true|false|true",
+       "PFC Guest|0|true|false|true",
+       "SPC Other|0|false|false|true"
+      ]
+     }
+    },
+    {
+     "send": "answered",
+     "value": null,
+     "wire": {
+      "to": null,
+      "f": {
+       "v": 1,
+       "t": "intent",
+       "room": "ALPHA-BRAVO-42",
+       "seq": 4,
+       "from": "GUESTAAA",
+       "body": {
+        "kind": "answer"
+       }
+      }
+     }
+    },
+    {
+     "receive": "{\"to\":\"GUESTAAA\",\"f\":{\"v\":1,\"t\":\"snapshot\",\"room\":\"ALPHA-BRAVO-42\",\"seq\":5,\"from\":\"HOSTAAAA\",\"body\":{\"snapshot\":{\"phase\":\"play\",\"mode\":\"board\",\"seq\":5,\"room\":\"ALPHA-BRAVO-42\",\"hostSeat\":1,\"cardId\":\"c1\",\"cardText\":{\"q\":\"What is the first question?\",\"a\":\"The first answer — with a dash.\",\"category\":\"Leadership\",\"kind\":\"text\"},\"turnSeat\":2,\"lock\":{\"kind\":\"scoring\",\"scored\":[]},\"deadline\":null,\"round\":{\"idx\":0,\"total\":2},\"seats\":[{\"seatNo\":1,\"name\":\"SGT Host\",\"fp\":\"HOSTAAAA\",\"score\":0,\"online\":true,\"ready\":true,\"done\":false},{\"seatNo\":2,\"name\":\"PFC Guest\",\"fp\":\"GUESTAAA\",\"score\":0,\"online\":true,\"ready\":true,\"done\":false},{\"seatNo\":3,\"name\":\"SPC Other\",\"fp\":\"GUESTBBB\",\"score\":0,\"online\":true,\"ready\":false,\"done\":false}],\"bankSig\":\"bank:2:x\",\"deck\":{\"category\":null,\"timerSec\":null}}}}}",
+     "replies": [],
+     "view": {
+      "join": "seated",
+      "seq": 5,
+      "seatNo": 2,
+      "phase": "play",
+      "mode": "board",
+      "turnSeat": 2,
+      "question": "What is the first question?",
+      "answer": "The first answer — with a dash.",
+      "locked": true,
+      "seats": [
+       "SGT Host|0|true|false|true",
+       "PFC Guest|0|true|false|true",
+       "SPC Other|0|false|false|true"
+      ]
+     }
+    },
+    {
+     "receive": "{\"to\":\"GUESTAAA\",\"f\":{\"v\":1,\"t\":\"snapshot\",\"room\":\"ALPHA-BRAVO-42\",\"seq\":6,\"from\":\"HOSTAAAA\",\"body\":{\"snapshot\":{\"phase\":\"play\",\"mode\":\"board\",\"seq\":6,\"room\":\"ALPHA-BRAVO-42\",\"hostSeat\":1,\"cardId\":\"c1\",\"cardText\":{\"q\":\"What is the first question?\",\"a\":\"The first answer — with a dash.\",\"category\":\"Leadership\",\"kind\":\"text\"},\"turnSeat\":2,\"lock\":{\"kind\":\"scoring\",\"scored\":[3]},\"deadline\":null,\"round\":{\"idx\":0,\"total\":2},\"seats\":[{\"seatNo\":1,\"name\":\"SGT Host\",\"fp\":\"HOSTAAAA\",\"score\":0,\"online\":true,\"ready\":true,\"done\":false},{\"seatNo\":2,\"name\":\"PFC Guest\",\"fp\":\"GUESTAAA\",\"score\":2,\"online\":true,\"ready\":true,\"done\":false},{\"seatNo\":3,\"name\":\"SPC Other\",\"fp\":\"GUESTBBB\",\"score\":0,\"online\":true,\"ready\":false,\"done\":false}],\"bankSig\":\"bank:2:x\",\"deck\":{\"category\":null,\"timerSec\":null}}}}}",
+     "replies": [],
+     "view": {
+      "join": "seated",
+      "seq": 6,
+      "seatNo": 2,
+      "phase": "play",
+      "mode": "board",
+      "turnSeat": 2,
+      "question": "What is the first question?",
+      "answer": "The first answer — with a dash.",
+      "locked": true,
+      "seats": [
+       "SGT Host|0|true|false|true",
+       "PFC Guest|2|true|false|true",
+       "SPC Other|0|false|false|true"
+      ]
+     }
+    },
+    {
+     "send": "askForNextCard",
+     "value": null,
+     "wire": {
+      "to": null,
+      "f": {
+       "v": 1,
+       "t": "intent",
+       "room": "ALPHA-BRAVO-42",
+       "seq": 6,
+       "from": "GUESTAAA",
+       "body": {
+        "kind": "advance-request"
+       }
+      }
+     }
+    },
+    {
+     "receive": "{\"to\":\"GUESTAAA\",\"f\":{\"v\":1,\"t\":\"snapshot\",\"room\":\"ALPHA-BRAVO-42\",\"seq\":7,\"from\":\"HOSTAAAA\",\"body\":{\"snapshot\":{\"phase\":\"play\",\"mode\":\"board\",\"seq\":7,\"room\":\"ALPHA-BRAVO-42\",\"hostSeat\":1,\"cardId\":\"c1\",\"cardText\":{\"q\":\"What is the first question?\",\"a\":\"The first answer — with a dash.\",\"category\":\"Leadership\",\"kind\":\"text\"},\"turnSeat\":2,\"lock\":{\"kind\":\"scoring\",\"scored\":[3],\"advance\":true},\"deadline\":null,\"round\":{\"idx\":0,\"total\":2},\"seats\":[{\"seatNo\":1,\"name\":\"SGT Host\",\"fp\":\"HOSTAAAA\",\"score\":0,\"online\":true,\"ready\":true,\"done\":false},{\"seatNo\":2,\"name\":\"PFC Guest\",\"fp\":\"GUESTAAA\",\"score\":2,\"online\":true,\"ready\":true,\"done\":false},{\"seatNo\":3,\"name\":\"SPC Other\",\"fp\":\"GUESTBBB\",\"score\":0,\"online\":true,\"ready\":false,\"done\":false}],\"bankSig\":\"bank:2:x\",\"deck\":{\"category\":null,\"timerSec\":null}}}}}",
+     "replies": [],
+     "view": {
+      "join": "seated",
+      "seq": 7,
+      "seatNo": 2,
+      "phase": "play",
+      "mode": "board",
+      "turnSeat": 2,
+      "question": "What is the first question?",
+      "answer": "The first answer — with a dash.",
+      "locked": true,
+      "seats": [
+       "SGT Host|0|true|false|true",
+       "PFC Guest|2|true|false|true",
+       "SPC Other|0|false|false|true"
+      ]
+     }
+    },
+    {
+     "receive": "{\"to\":\"GUESTAAA\",\"f\":{\"v\":1,\"t\":\"snapshot\",\"room\":\"ALPHA-BRAVO-42\",\"seq\":8,\"from\":\"HOSTAAAA\",\"body\":{\"snapshot\":{\"phase\":\"play\",\"mode\":\"board\",\"seq\":8,\"room\":\"ALPHA-BRAVO-42\",\"hostSeat\":1,\"cardId\":\"c2\",\"cardText\":{\"q\":\"What is the second question?\",\"a\":\"The second answer.\",\"category\":\"Land Navigation\",\"kind\":\"text\"},\"turnSeat\":2,\"lock\":null,\"deadline\":null,\"round\":{\"idx\":1,\"total\":2},\"seats\":[{\"seatNo\":1,\"name\":\"SGT Host\",\"fp\":\"HOSTAAAA\",\"score\":0,\"online\":true,\"ready\":true,\"done\":false},{\"seatNo\":2,\"name\":\"PFC Guest\",\"fp\":\"GUESTAAA\",\"score\":2,\"online\":true,\"ready\":true,\"done\":false},{\"seatNo\":3,\"name\":\"SPC Other\",\"fp\":\"GUESTBBB\",\"score\":0,\"online\":true,\"ready\":false,\"done\":false}],\"bankSig\":\"bank:2:x\",\"deck\":{\"category\":null,\"timerSec\":null}}}}}",
+     "replies": [],
+     "view": {
+      "join": "seated",
+      "seq": 8,
+      "seatNo": 2,
+      "phase": "play",
+      "mode": "board",
+      "turnSeat": 2,
+      "question": "What is the second question?",
+      "answer": "The second answer.",
+      "locked": false,
+      "seats": [
+       "SGT Host|0|true|false|true",
+       "PFC Guest|2|true|false|true",
+       "SPC Other|0|false|false|true"
+      ]
+     }
+    },
+    {
+     "receive": "{\"to\":\"GUESTAAA\",\"f\":{\"v\":1,\"t\":\"snapshot\",\"room\":\"ALPHA-BRAVO-42\",\"seq\":7,\"from\":\"HOSTAAAA\",\"body\":{\"snapshot\":{\"phase\":\"play\",\"mode\":\"board\",\"seq\":7,\"room\":\"ALPHA-BRAVO-42\",\"hostSeat\":1,\"cardId\":\"c1\",\"cardText\":{\"q\":\"What is the first question?\",\"a\":\"The first answer — with a dash.\",\"category\":\"Leadership\",\"kind\":\"text\"},\"turnSeat\":2,\"lock\":{\"kind\":\"scoring\",\"scored\":[3],\"advance\":true},\"deadline\":null,\"round\":{\"idx\":0,\"total\":2},\"seats\":[{\"seatNo\":1,\"name\":\"SGT Host\",\"fp\":\"HOSTAAAA\",\"score\":0,\"online\":true,\"ready\":true,\"done\":false},{\"seatNo\":2,\"name\":\"PFC Guest\",\"fp\":\"GUESTAAA\",\"score\":2,\"online\":true,\"ready\":true,\"done\":false},{\"seatNo\":3,\"name\":\"SPC Other\",\"fp\":\"GUESTBBB\",\"score\":0,\"online\":true,\"ready\":false,\"done\":false}],\"bankSig\":\"bank:2:x\",\"deck\":{\"category\":null,\"timerSec\":null}}}}}",
+     "replies": [],
+     "view": {
+      "join": "seated",
+      "seq": 8,
+      "seatNo": 2,
+      "phase": "play",
+      "mode": "board",
+      "turnSeat": 2,
+      "question": "What is the second question?",
+      "answer": "The second answer.",
+      "locked": false,
+      "seats": [
+       "SGT Host|0|true|false|true",
+       "PFC Guest|2|true|false|true",
+       "SPC Other|0|false|false|true"
+      ]
+     }
+    },
+    {
+     "receive": "{\"to\":\"GUESTAAA\",\"f\":{\"v\":1,\"t\":\"end\",\"room\":\"ALPHA-BRAVO-42\",\"seq\":8,\"from\":\"GUESTBBB\",\"body\":{}}}",
+     "replies": [],
+     "view": {
+      "join": "seated",
+      "seq": 8,
+      "seatNo": 2,
+      "phase": "play",
+      "mode": "board",
+      "turnSeat": 2,
+      "question": "What is the second question?",
+      "answer": "The second answer.",
+      "locked": false,
+      "seats": [
+       "SGT Host|0|true|false|true",
+       "PFC Guest|2|true|false|true",
+       "SPC Other|0|false|false|true"
+      ]
+     }
+    },
+    {
+     "receive": "{\"to\":\"GUESTAAA\",\"f\":{\"v\":1,\"t\":\"snapshot\",\"room\":\"ALPHA-BRAVO-42\",\"seq\":9,\"from\":\"HOSTAAAA\",\"body\":{\"snapshot\":{\"phase\":\"recap\",\"mode\":\"board\",\"seq\":9,\"room\":\"ALPHA-BRAVO-42\",\"hostSeat\":1,\"cardId\":null,\"cardText\":null,\"turnSeat\":2,\"lock\":null,\"deadline\":null,\"round\":{\"idx\":2,\"total\":2},\"seats\":[{\"seatNo\":1,\"name\":\"SGT Host\",\"fp\":\"HOSTAAAA\",\"score\":0,\"online\":true,\"ready\":true,\"done\":false},{\"seatNo\":2,\"name\":\"PFC Guest\",\"fp\":\"GUESTAAA\",\"score\":2,\"online\":true,\"ready\":true,\"done\":false},{\"seatNo\":3,\"name\":\"SPC Other\",\"fp\":\"GUESTBBB\",\"score\":0,\"online\":true,\"ready\":false,\"done\":false}],\"bankSig\":\"bank:2:x\",\"deck\":{\"category\":null,\"timerSec\":null}}}}}",
+     "replies": [],
+     "view": {
+      "join": "seated",
+      "seq": 9,
+      "seatNo": 2,
+      "phase": "recap",
+      "mode": "board",
+      "turnSeat": 2,
+      "question": null,
+      "answer": null,
+      "locked": false,
+      "seats": [
+       "SGT Host|0|true|false|true",
+       "PFC Guest|2|true|false|true",
+       "SPC Other|0|false|false|true"
+      ]
+     }
+    },
+    {
+     "receive": "{\"to\":\"GUESTAAA\",\"f\":{\"v\":1,\"t\":\"end\",\"room\":\"ALPHA-BRAVO-42\",\"seq\":9,\"from\":\"HOSTAAAA\",\"body\":{\"reason\":\"Done for today.\"}}}",
+     "replies": [],
+     "view": {
+      "join": "ended",
+      "seq": 9,
+      "seatNo": 2,
+      "phase": "ended",
+      "mode": "board",
+      "turnSeat": 2,
+      "question": null,
+      "answer": null,
+      "locked": false,
+      "seats": [
+       "SGT Host|0|true|false|true",
+       "PFC Guest|2|true|false|true",
+       "SPC Other|0|false|false|true"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "room": "ALPHA-BRAVO-42",
+   "name": "PFC Guest",
+   "fingerprint": "GUESTAAA",
+   "steps": [
+    {
+     "send": "hello",
+     "value": null,
+     "wire": {
+      "to": null,
+      "f": {
+       "v": 1,
+       "t": "hello",
+       "room": "ALPHA-BRAVO-42",
+       "seq": 0,
+       "from": "GUESTAAA",
+       "body": {
+        "name": "PFC Guest",
+        "bankSig": "guest"
+       }
+      }
+     }
+    },
+    {
+     "receive": "{\"to\":\"GUESTAAA\",\"f\":{\"v\":1,\"t\":\"admit\",\"room\":\"ALPHA-BRAVO-42\",\"seq\":0,\"from\":\"HOSTAAAA\",\"body\":{\"pending\":true}}}",
+     "replies": [],
+     "view": {
+      "join": "pending",
+      "seq": 0,
+      "seatNo": null,
+      "phase": "lobby",
+      "mode": null,
+      "turnSeat": null,
+      "question": null,
+      "answer": null,
+      "locked": false,
+      "seats": []
+     }
+    },
+    {
+     "receive": "{\"to\":\"GUESTAAA\",\"f\":{\"v\":1,\"t\":\"welcome\",\"room\":\"ALPHA-BRAVO-42\",\"seq\":1,\"from\":\"HOSTAAAA\",\"body\":{\"seatNo\":2,\"token\":\"TOKENBAAAAAAAAAA\",\"snapshot\":{\"phase\":\"lobby\",\"mode\":\"relay\",\"seq\":1,\"room\":\"ALPHA-BRAVO-42\",\"hostSeat\":1,\"cardId\":null,\"cardText\":null,\"turnSeat\":null,\"lock\":null,\"deadline\":null,\"round\":{\"idx\":0,\"total\":0},\"seats\":[{\"seatNo\":1,\"name\":\"SGT Host\",\"fp\":\"HOSTAAAA\",\"score\":0,\"online\":true,\"ready\":true,\"done\":false},{\"seatNo\":2,\"name\":\"PFC Guest\",\"fp\":\"GUESTAAA\",\"score\":0,\"online\":true,\"ready\":false,\"done\":false}],\"bankSig\":\"bank:2:x\",\"deck\":{\"category\":\"Leadership\",\"timerSec\":60}},\"hold\":60}}}",
+     "replies": [],
+     "view": {
+      "join": "seated",
+      "seq": 1,
+      "seatNo": 2,
+      "phase": "lobby",
+      "mode": "relay",
+      "turnSeat": null,
+      "question": null,
+      "answer": null,
+      "locked": false,
+      "seats": [
+       "SGT Host|0|true|false|true",
+       "PFC Guest|0|false|false|true"
+      ]
+     }
+    },
+    {
+     "receive": "{\"to\":\"GUESTAAA\",\"f\":{\"v\":1,\"t\":\"snapshot\",\"room\":\"ALPHA-BRAVO-42\",\"seq\":1,\"from\":\"HOSTAAAA\",\"body\":{\"snapshot\":{\"phase\":\"lobby\",\"mode\":\"relay\",\"seq\":1,\"room\":\"ALPHA-BRAVO-42\",\"hostSeat\":1,\"cardId\":null,\"cardText\":null,\"turnSeat\":null,\"lock\":null,\"deadline\":null,\"round\":{\"idx\":0,\"total\":0},\"seats\":[{\"seatNo\":1,\"name\":\"SGT Host\",\"fp\":\"HOSTAAAA\",\"score\":0,\"online\":true,\"ready\":true,\"done\":false},{\"seatNo\":2,\"name\":\"PFC Guest\",\"fp\":\"GUESTAAA\",\"score\":0,\"online\":true,\"ready\":false,\"done\":false}],\"bankSig\":\"bank:2:x\",\"deck\":{\"category\":\"Leadership\",\"timerSec\":60}}}}}",
+     "replies": [],
+     "view": {
+      "join": "seated",
+      "seq": 1,
+      "seatNo": 2,
+      "phase": "lobby",
+      "mode": "relay",
+      "turnSeat": null,
+      "question": null,
+      "answer": null,
+      "locked": false,
+      "seats": [
+       "SGT Host|0|true|false|true",
+       "PFC Guest|0|false|false|true"
+      ]
+     }
+    },
+    {
+     "receive": "{\"to\":\"GUESTAAA\",\"f\":{\"v\":1,\"t\":\"snapshot\",\"room\":\"ALPHA-BRAVO-42\",\"seq\":2,\"from\":\"HOSTAAAA\",\"body\":{\"snapshot\":{\"phase\":\"lobby\",\"mode\":\"relay\",\"seq\":2,\"room\":\"ALPHA-BRAVO-42\",\"hostSeat\":1,\"cardId\":null,\"cardText\":null,\"turnSeat\":null,\"lock\":null,\"deadline\":null,\"round\":{\"idx\":0,\"total\":0},\"seats\":[{\"seatNo\":1,\"name\":\"SGT Host\",\"fp\":\"HOSTAAAA\",\"score\":0,\"online\":true,\"ready\":true,\"done\":false},{\"seatNo\":2,\"name\":\"PFC Guest\",\"fp\":\"GUESTAAA\",\"score\":0,\"online\":true,\"ready\":false,\"done\":false},{\"seatNo\":3,\"name\":\"SPC Other\",\"fp\":\"GUESTBBB\",\"score\":0,\"online\":true,\"ready\":false,\"done\":false}],\"bankSig\":\"bank:2:x\",\"deck\":{\"category\":\"Leadership\",\"timerSec\":60}}}}}",
+     "replies": [],
+     "view": {
+      "join": "seated",
+      "seq": 2,
+      "seatNo": 2,
+      "phase": "lobby",
+      "mode": "relay",
+      "turnSeat": null,
+      "question": null,
+      "answer": null,
+      "locked": false,
+      "seats": [
+       "SGT Host|0|true|false|true",
+       "PFC Guest|0|false|false|true",
+       "SPC Other|0|false|false|true"
+      ]
+     }
+    },
+    {
+     "send": "ready",
+     "value": null,
+     "wire": {
+      "to": null,
+      "f": {
+       "v": 1,
+       "t": "intent",
+       "room": "ALPHA-BRAVO-42",
+       "seq": 2,
+       "from": "GUESTAAA",
+       "body": {
+        "kind": "ready"
+       }
+      }
+     }
+    },
+    {
+     "receive": "{\"to\":\"GUESTAAA\",\"f\":{\"v\":1,\"t\":\"snapshot\",\"room\":\"ALPHA-BRAVO-42\",\"seq\":3,\"from\":\"HOSTAAAA\",\"body\":{\"snapshot\":{\"phase\":\"lobby\",\"mode\":\"relay\",\"seq\":3,\"room\":\"ALPHA-BRAVO-42\",\"hostSeat\":1,\"cardId\":null,\"cardText\":null,\"turnSeat\":null,\"lock\":null,\"deadline\":null,\"round\":{\"idx\":0,\"total\":0},\"seats\":[{\"seatNo\":1,\"name\":\"SGT Host\",\"fp\":\"HOSTAAAA\",\"score\":0,\"online\":true,\"ready\":true,\"done\":false},{\"seatNo\":2,\"name\":\"PFC Guest\",\"fp\":\"GUESTAAA\",\"score\":0,\"online\":true,\"ready\":true,\"done\":false},{\"seatNo\":3,\"name\":\"SPC Other\",\"fp\":\"GUESTBBB\",\"score\":0,\"online\":true,\"ready\":false,\"done\":false}],\"bankSig\":\"bank:2:x\",\"deck\":{\"category\":\"Leadership\",\"timerSec\":60}}}}}",
+     "replies": [],
+     "view": {
+      "join": "seated",
+      "seq": 3,
+      "seatNo": 2,
+      "phase": "lobby",
+      "mode": "relay",
+      "turnSeat": null,
+      "question": null,
+      "answer": null,
+      "locked": false,
+      "seats": [
+       "SGT Host|0|true|false|true",
+       "PFC Guest|0|true|false|true",
+       "SPC Other|0|false|false|true"
+      ]
+     }
+    },
+    {
+     "receive": "{\"to\":\"GUESTAAA\",\"f\":{\"v\":1,\"t\":\"ping\",\"room\":\"ALPHA-BRAVO-42\",\"seq\":3,\"from\":\"HOSTAAAA\",\"body\":{\"n\":7}}}",
+     "replies": [
+      {
+       "to": null,
+       "f": {
+        "v": 1,
+        "t": "pong",
+        "room": "ALPHA-BRAVO-42",
+        "seq": 3,
+        "from": "GUESTAAA",
+        "body": {
+         "n": 7
+        }
+       }
+      }
+     ],
+     "view": {
+      "join": "seated",
+      "seq": 3,
+      "seatNo": 2,
+      "phase": "lobby",
+      "mode": "relay",
+      "turnSeat": null,
+      "question": null,
+      "answer": null,
+      "locked": false,
+      "seats": [
+       "SGT Host|0|true|false|true",
+       "PFC Guest|0|true|false|true",
+       "SPC Other|0|false|false|true"
+      ]
+     }
+    },
+    {
+     "receive": "{\"to\":\"GUESTAAA\",\"f\":{\"v\":1,\"t\":\"snapshot\",\"room\":\"ALPHA-BRAVO-42\",\"seq\":4,\"from\":\"HOSTAAAA\",\"body\":{\"snapshot\":{\"phase\":\"play\",\"mode\":\"relay\",\"seq\":4,\"room\":\"ALPHA-BRAVO-42\",\"hostSeat\":1,\"cardId\":null,\"cardText\":null,\"turnSeat\":1,\"lock\":null,\"deadline\":null,\"round\":{\"idx\":0,\"total\":0},\"seats\":[{\"seatNo\":1,\"name\":\"SGT Host\",\"fp\":\"HOSTAAAA\",\"score\":0,\"online\":true,\"ready\":true,\"done\":false},{\"seatNo\":2,\"name\":\"PFC Guest\",\"fp\":\"GUESTAAA\",\"score\":0,\"online\":true,\"ready\":true,\"done\":false},{\"seatNo\":3,\"name\":\"SPC Other\",\"fp\":\"GUESTBBB\",\"score\":0,\"online\":true,\"ready\":false,\"done\":false}],\"bankSig\":\"bank:2:x\",\"deck\":{\"category\":\"Leadership\",\"timerSec\":60}}}}}",
+     "replies": [],
+     "view": {
+      "join": "seated",
+      "seq": 4,
+      "seatNo": 2,
+      "phase": "play",
+      "mode": "relay",
+      "turnSeat": 1,
+      "question": null,
+      "answer": null,
+      "locked": false,
+      "seats": [
+       "SGT Host|0|true|false|true",
+       "PFC Guest|0|true|false|true",
+       "SPC Other|0|false|false|true"
+      ]
+     }
+    },
+    {
+     "receive": "{\"to\":\"GUESTAAA\",\"f\":{\"v\":1,\"t\":\"snapshot\",\"room\":\"ALPHA-BRAVO-42\",\"seq\":5,\"from\":\"HOSTAAAA\",\"body\":{\"snapshot\":{\"phase\":\"play\",\"mode\":\"relay\",\"seq\":5,\"room\":\"ALPHA-BRAVO-42\",\"hostSeat\":1,\"cardId\":null,\"cardText\":null,\"turnSeat\":2,\"lock\":null,\"deadline\":null,\"round\":{\"idx\":0,\"total\":0},\"seats\":[{\"seatNo\":1,\"name\":\"SGT Host\",\"fp\":\"HOSTAAAA\",\"score\":0,\"online\":true,\"ready\":true,\"done\":true},{\"seatNo\":2,\"name\":\"PFC Guest\",\"fp\":\"GUESTAAA\",\"score\":0,\"online\":true,\"ready\":true,\"done\":false},{\"seatNo\":3,\"name\":\"SPC Other\",\"fp\":\"GUESTBBB\",\"score\":0,\"online\":true,\"ready\":false,\"done\":false}],\"bankSig\":\"bank:2:x\",\"deck\":{\"category\":\"Leadership\",\"timerSec\":60}}}}}",
+     "replies": [],
+     "view": {
+      "join": "seated",
+      "seq": 5,
+      "seatNo": 2,
+      "phase": "play",
+      "mode": "relay",
+      "turnSeat": 2,
+      "question": null,
+      "answer": null,
+      "locked": false,
+      "seats": [
+       "SGT Host|0|true|true|true",
+       "PFC Guest|0|true|false|true",
+       "SPC Other|0|false|false|true"
+      ]
+     }
+    },
+    {
+     "send": "score",
+     "value": 5,
+     "wire": {
+      "to": null,
+      "f": {
+       "v": 1,
+       "t": "intent",
+       "room": "ALPHA-BRAVO-42",
+       "seq": 5,
+       "from": "GUESTAAA",
+       "body": {
+        "kind": "score",
+        "value": 5
+       }
+      }
+     }
+    },
+    {
+     "receive": "{\"to\":\"GUESTAAA\",\"f\":{\"v\":1,\"t\":\"snapshot\",\"room\":\"ALPHA-BRAVO-42\",\"seq\":6,\"from\":\"HOSTAAAA\",\"body\":{\"snapshot\":{\"phase\":\"play\",\"mode\":\"relay\",\"seq\":6,\"room\":\"ALPHA-BRAVO-42\",\"hostSeat\":1,\"cardId\":null,\"cardText\":null,\"turnSeat\":3,\"lock\":null,\"deadline\":null,\"round\":{\"idx\":0,\"total\":0},\"seats\":[{\"seatNo\":1,\"name\":\"SGT Host\",\"fp\":\"HOSTAAAA\",\"score\":0,\"online\":true,\"ready\":true,\"done\":true},{\"seatNo\":2,\"name\":\"PFC Guest\",\"fp\":\"GUESTAAA\",\"score\":5,\"online\":true,\"ready\":true,\"done\":true},{\"seatNo\":3,\"name\":\"SPC Other\",\"fp\":\"GUESTBBB\",\"score\":0,\"online\":true,\"ready\":false,\"done\":false}],\"bankSig\":\"bank:2:x\",\"deck\":{\"category\":\"Leadership\",\"timerSec\":60}}}}}",
+     "replies": [],
+     "view": {
+      "join": "seated",
+      "seq": 6,
+      "seatNo": 2,
+      "phase": "play",
+      "mode": "relay",
+      "turnSeat": 3,
+      "question": null,
+      "answer": null,
+      "locked": false,
+      "seats": [
+       "SGT Host|0|true|true|true",
+       "PFC Guest|5|true|true|true",
+       "SPC Other|0|false|false|true"
+      ]
+     }
+    },
+    {
+     "send": "score",
+     "value": 9,
+     "wire": {
+      "to": null,
+      "f": {
+       "v": 1,
+       "t": "intent",
+       "room": "ALPHA-BRAVO-42",
+       "seq": 6,
+       "from": "GUESTAAA",
+       "body": {
+        "kind": "score",
+        "value": 9
+       }
+      }
+     }
+    },
+    {
+     "receive": "{\"to\":\"GUESTAAA\",\"f\":{\"v\":1,\"t\":\"bye\",\"room\":\"ALPHA-BRAVO-42\",\"seq\":6,\"from\":\"HOSTAAAA\",\"body\":{}}}",
+     "replies": [],
+     "view": {
+      "join": "host-left",
+      "seq": 6,
+      "seatNo": 2,
+      "phase": "play",
+      "mode": "relay",
+      "turnSeat": 3,
+      "question": null,
+      "answer": null,
+      "locked": false,
+      "seats": [
+       "SGT Host|0|true|true|true",
+       "PFC Guest|5|true|true|true",
+       "SPC Other|0|false|false|true"
+      ]
+     }
+    }
+   ]
+  }
+ ],
+ "codes": [
+  [
+   "Leadership",
+   "cwdfo"
+  ],
+  [
+   "Land Navigation",
+   "qnna8"
+  ],
+  [
+   "M4/M4A1 Carbine",
+   "c3y2q"
+  ],
+  [
+   "Drill & Ceremony",
+   "4mwmw"
+  ]
+ ]
+}

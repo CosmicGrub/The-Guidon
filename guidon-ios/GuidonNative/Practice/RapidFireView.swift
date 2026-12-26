@@ -89,8 +89,15 @@ struct RapidFireSetup: View {
     }
 }
 
-private struct RapidFirePlayer: View {
+struct RapidFirePlayer: View {
     @State var game: RapidFireGame
+    /// Told once how many were right, when the round is over or is closed early.
+    var finished: ((Int) -> Void)?
+
+    init(game: RapidFireGame, finished: ((Int) -> Void)? = nil) {
+        _game = State(initialValue: game)
+        self.finished = finished
+    }
 
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -108,8 +115,9 @@ private struct RapidFirePlayer: View {
             .background(Theme.background.ignoresSafeArea())
             .navigationTitle("Rapid Fire")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarLeading) { Button("Close", systemImage: "xmark") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .topBarLeading) { Button("Close", systemImage: "xmark") { if !game.isFinished { finished?(game.sides[0].correct) }; dismiss() } } }
         }
+        .onChange(of: game.isFinished) { finished?(game.sides[0].correct) }
         .sensoryFeedback(trigger: game.cardsLeft) { _, _ in model.hapticsEnabled ? .impact(weight: .medium) : nil }
         .sensoryFeedback(trigger: game.turn) { _, _ in model.hapticsEnabled ? .warning : nil }
     }

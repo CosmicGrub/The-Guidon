@@ -47,6 +47,8 @@ jobs:
         run: node tools/export-schedule-vectors.mjs --check
       - name: Fitness and promotion arithmetic still match the web app
         run: node tools/export-tool-vectors.mjs --check
+      - name: Study Rooms still speak the web app's language
+        run: node tools/export-room-vectors.mjs --check
       - name: Export content
         run: node tools/export-content.mjs && node tools/export-reference.mjs
       - name: Test
@@ -93,6 +95,10 @@ jobs:
           runtimes = json.load(sys.stdin)['devices']
           print(next(d['udid'] for r in sorted(runtimes, reverse=True) for d in runtimes[r] if d['name'] == 'iPhone 17 Pro Max'))")"
           xcrun simctl bootstatus "$UDID" -b
+          node tools/host-test-rooms.mjs build/rooms.env > build/rooms.log 2>&1 &
+          trap "kill $! || true" EXIT
+          for _ in $(seq 20); do [ -s build/rooms.env ] && break; sleep 0.5; done
+          set -a; . build/rooms.env; set +a
           xcodebuild test -project GuidonNative.xcodeproj -scheme GuidonNative \
             -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build/sim \
             -resultBundlePath build/result.xcresult CODE_SIGNING_ALLOWED=NO 2>&1 | tee build-sim.log | grep -E "error:|Test Case|TEST |Executed" || true

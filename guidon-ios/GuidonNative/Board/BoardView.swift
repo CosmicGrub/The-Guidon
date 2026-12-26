@@ -46,6 +46,7 @@ struct BoardView: View {
                         NavigationLink { QuizSetup() } label: { mode("Quiz", "Four choices, one right answer", "checklist") }
                         NavigationLink { RapidFireSetup() } label: { mode("Rapid Fire", "Beat the clock, alone or with others", "bolt") }
                         NavigationLink { MockBoardSetup() } label: { mode("Mock Board", "Report in, answer aloud, get a review", "person.3") }
+                        NavigationLink { RoomJoin() } label: { mode("Study Rooms", "Join a room on the same Wi-Fi", "wifi") }
                     }
                     .listRowBackground(Theme.panel)
                 }
