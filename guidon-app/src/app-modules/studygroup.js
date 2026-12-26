@@ -946,7 +946,8 @@
     return null;
   }
   /** deckPlan(label) -> what THIS device plays for a room's deck label:
-      { every, mixed, label, names, missing, pool, fallback }. pool is a filtered COPY of
+      { every, mixed, label, names, missing, noCards, pool, fallback }. noCards is the
+      categories this bank has but not at this Soldier's Focus tier. pool is a filtered COPY of
       this device's bank - the ONE pool-selection path, shared by host()'s
       board deal and every seat's relay round. An empty result falls back to
       the whole bank (a round with no cards is no round), and says so:
@@ -954,7 +955,7 @@
   var planMemo = null;
   function deckPlan(label) {
     var all = bankAll();
-    if (label == null || label === "" || label === "All") return { every: true, names: [], missing: 0, pool: all, fallback: false };
+    if (label == null || label === "" || label === "All") return { every: true, names: [], missing: 0, noCards: [], pool: all, fallback: false };
     /* The room header asks on every redraw (up to ten a second under a
        burst of frames); the answer only changes with the label or with the
        bank the store hands back (a new array whenever the Focus tier
@@ -967,7 +968,10 @@
     var want = Object.create(null);
     names.forEach(function (n) { want[n] = 1; });
     var pool = all.filter(function (q) { return !!q && want[q.category] === 1; });
-    var plan = { every: false, mixed: !!d, label: key, names: names, missing: missing, pool: pool.length ? pool : all, fallback: !pool.length };
+    var dealt = Object.create(null);
+    pool.forEach(function (q) { dealt[q.category] = 1; });
+    var noCards = names.filter(function (n) { return !dealt[n]; });
+    var plan = { every: false, mixed: !!d, label: key, names: names, missing: missing, noCards: noCards, pool: pool.length ? pool : all, fallback: !pool.length };
     planMemo = { key: key, all: all, n: all.length, plan: plan };
     return plan;
   }
@@ -985,8 +989,10 @@
     if (plan.fallback) return plan.missing
       ? "This device's question bank doesn't have this room's categories, so your round will use every category. Update GUIDON on this device to match the host."
       : "None of this room's categories have cards under your Focus tier setting, so your round will use every category.";
-    if (plan.missing) return "This device's question bank doesn't have " + plan.missing + " of this room's categories, so your round leaves " + (plan.missing === 1 ? "it" : "them") + " out. Update GUIDON on this device to get the full deck.";
-    return "";
+    var notes = [];
+    if (plan.missing) notes.push("This device's question bank doesn't have " + plan.missing + " of this room's categories, so your round leaves " + (plan.missing === 1 ? "it" : "them") + " out. Update GUIDON on this device to get the full deck.");
+    if (plan.noCards.length) notes.push("Under your Focus tier setting there are no cards for " + plan.noCards.join(", ") + ", so your round leaves " + (plan.noCards.length === 1 ? "it" : "them") + " out.");
+    return notes.join(" ");
   }
   /* rt.peerInfo: fp -> the display-only build details of a joiner's hello
      ({ build, app }), host side, in memory only, dropped with the room. */
@@ -1059,15 +1065,16 @@
      native connector and older transports pass nothing, which keeps the generic wording). The relay's
      close codes: 4000 host left, 4001 the seat was taken by another connection, 4003 stopped answering,
      4004 room full, 4005 too many messages, 4006 this device claimed a seat that is still connected
-     without that seat's resume token (B8). A socket that never opened never reached the host: it is the
-     wrong code, a host that is not there, or the wrong network. The relay cannot yet say "wrong code" or
-     "version mismatch" before closing (that needs a reject frame ahead of 4004), so those are not split out here. */
+     without that seat's resume token (B8), 4007 no room is open with that code (a wrong code, or a room
+     the host already closed). A socket that never opened never reached the host: a host that is not
+     there, or the wrong network. A version mismatch arrives as the host's own reject frame, not a close. */
   function closeWords(info, seated) {
     var code = info && typeof info.code === "number" ? info.code : 0;
     if (code === 4000) return { kind: "host-left", reason: "The host left the room." };
     if (code === 4004) return { kind: "network-lost", held: false, reason: "This room is full. Ask the host to free a seat, then join again." };
     if (code === 4001) return { kind: "network-lost", held: false, reason: "Another device took this seat. If that was not you, ask the host to remove it." };
     if (code === 4006) return { kind: "network-lost", held: false, reason: "That seat is still connected on another device. If it is yours, wait a minute and join again." };
+    if (code === 4007) return { kind: "network-lost", held: false, reason: "No room is open with that code. Check the code with the host, then join again." };
     if (code === 4005) return { kind: "network-lost", held: seated, reason: "Too many messages were sent at once, so the room closed the connection." };
     if (info && info.opened === false) return { kind: "network-lost", held: false, reason: "Could not reach the host. Check the room code and that you are on the same network or hotspot as the host." };
     return { kind: "network-lost", held: seated, reason: "The connection closed." };

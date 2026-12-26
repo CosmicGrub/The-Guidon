@@ -307,6 +307,27 @@ const { page, noise } = boot;
   check(earlyAsync === false && arrivedAsync === true && asyncElapsed >= 200 && gaveUpAsync === false && Date.now() - u0b < 4000 && withArg === true,
     "untilAsync() genuinely waits out a real async condition (not a false-positive false-passing instantly) and still returns false on a real timeout",
     () => JSON.stringify({ earlyAsync, arrivedAsync, asyncElapsed, gaveUpAsync, withArg }));
+
+  // A reload in the MIDDLE of a wait: the predicate that was awaiting inside
+  // the old page is destroyed with it. The wait has to carry on in the new
+  // page (as until() does), not throw "Execution context was destroyed" - and
+  // an error of the predicate's own still has to come out as an error.
+  const nav = await boot.context.newPage();
+  await nav.goto(boot.url, { waitUntil: "load" });
+  await nav.evaluate(() => { window.__oldPage = true; });
+  const acrossReload = untilAsync(nav, async () => {
+    if (window.__oldPage) { window.__waiting = true; await new Promise((r) => setTimeout(r, 60000)); return false; }
+    await new Promise((r) => setTimeout(r, 0));
+    return document.readyState === "complete";
+  }).then((v) => v, (e) => "threw: " + String(e.message).split("\n")[0]);
+  await until(nav, () => window.__waiting === true); // the predicate is in flight inside the old page
+  await nav.reload({ waitUntil: "load" });
+  const acrossResult = await acrossReload;
+  const ownError = await untilAsync(nav, async () => { throw new Error("planted predicate error"); }, null, { timeout: 1000 }).then(() => "no error", (e) => String(e.message));
+  await nav.close();
+  check(acrossResult === true && /planted predicate error/.test(ownError),
+    "untilAsync() carries on across a page reload that lands mid-wait, and still surfaces the predicate's own error",
+    () => JSON.stringify({ acrossResult, ownError: ownError.slice(0, 120) }));
 }
 
 /* =====================================================================

@@ -41,6 +41,8 @@ if [ -z "$BUNDLE_ID" ] && [ -f "$APP_PATH/Info.plist" ]; then
 fi
 BUNDLE_ID="${BUNDLE_ID:-app.guidon.trainer}"
 SETTLE="${SETTLE:-45}"
+# How long `simctl launch` may take to actually start the app (see below).
+LAUNCH_WAIT="${LAUNCH_WAIT:-180}"
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # IOS_EVIDENCE_DIR: set (and exported) by ios-simulator-run-with-retry.sh so the
@@ -61,6 +63,15 @@ group() { printf '::group::%s\n' "$*"; }
 endgroup() { printf '::endgroup::\n'; }
 err() { printf '::error::%s\n' "$*"; }
 warn() { printf '::warning::%s\n' "$*"; }
+
+# Prints the app's PID inside Simulator $1, or nothing if it is not running.
+# launchctl must run INSIDE the simulator via `simctl spawn` - a bare
+# `launchctl list` inspects the macOS runner instead, where the bundle id never
+# appears. A "-" in the PID column means registered but not running.
+app_pid() {
+  xcrun simctl spawn "$1" launchctl list 2>/dev/null \
+    | awk -v id="UIKitApplication:${BUNDLE_ID}" 'index($0, id) && $1 != "-" { print $1; exit }'
+}
 
 # Resolve a Simulator device NAME to a UDID, creating the device if this Xcode
 # image does not ship it. Runtime availability drifts between Xcode releases, so
@@ -226,6 +237,25 @@ for raw in "${DEVICE_LIST[@]}"; do
   early="$dir/launch-early.png"
   xcrun simctl io "$udid" screenshot "$early" >/dev/null 2>&1 || true
 
+  # simctl being attached does not mean the app has started. On an overloaded
+  # runner the launch request itself can wait a minute or more. The settle
+  # clock used to run out during that wait, and the verdict was "process died
+  # after launch". The evidence said otherwise (PR 315 and 316, December 2026):
+  # simctl was still attached, there was no crash report, and both screenshots
+  # were the same busy home screen. So wait for a PID, then take the reference
+  # frame again, because the first one shows the home screen.
+  waited=0
+  started=1
+  while [ -z "$(app_pid "$udid")" ]; do
+    if [ "$waited" -ge "$LAUNCH_WAIT" ] || ! kill -0 "$launchpid" 2>/dev/null; then started=0; break; fi
+    sleep 2
+    waited=$((waited + 2))
+  done
+  if [ "$started" -eq 1 ] && [ "$waited" -gt 0 ]; then
+    say "launch: the app started only after about ${waited}s more (slow runner)"
+    xcrun simctl io "$udid" screenshot "$early" >/dev/null 2>&1 || true
+  fi
+
   # web/index.html was ~4.3 MB with a 1,014-card seed when SETTLE=12 was
   # picked; the collective/desktop work landed since then grew it to
   # ~12.8 MB (measured 2026-09-05/06 - room core, capability registry,
@@ -261,19 +291,12 @@ for raw in "${DEVICE_LIST[@]}"; do
   # diagnosed mechanism exactly. Watch the next few real runs.
   sleep "$SETTLE"
 
-  # Is the process still alive? launchctl must run INSIDE the simulator via
-  # `simctl spawn` - a bare `launchctl list` inspects the macOS runner instead,
-  # where the bundle id never appears, so it would "prove" nothing while looking
-  # like a real check.
+  # Is the process still alive?
   alive=1
-  lc="$(xcrun simctl spawn "$udid" launchctl list 2>/dev/null | grep "UIKitApplication:${BUNDLE_ID}" | head -1)"
-  if [ -z "$lc" ]; then
-    alive=0
-  else
-    # A "-" in the PID column means registered but not running.
-    pidcol="$(printf '%s' "$lc" | awk '{print $1}')"
-    [ "$pidcol" = "-" ] && alive=0
-  fi
+  [ -n "$(app_pid "$udid")" ] || alive=0
+  # simctl still attached and no process ever seen: it never started.
+  never=0
+  if [ "$started" -eq 0 ] && [ "$alive" -eq 0 ] && kill -0 "$launchpid" 2>/dev/null; then never=1; fi
 
   shot="$dir/launch.png"
   xcrun simctl io "$udid" screenshot "$shot" >/dev/null 2>&1 || true
@@ -335,7 +358,7 @@ sys.stdout.write("\n")
 
   if [ "$alive" -eq 0 ]; then
     status="FAIL"
-    detail="process died after launch"
+    if [ "$never" -eq 1 ]; then detail="app never started"; else detail="process died after launch"; fi
     err "$name: $detail"
   fi
 

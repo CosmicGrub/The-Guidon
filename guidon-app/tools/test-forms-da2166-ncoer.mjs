@@ -125,6 +125,16 @@ const revealed = await until(page, () => /Far Exceeded\/Exceeded\/Met\/Did Not M
 const revealedAnswer = await page.evaluate(() => document.querySelector(".ex")?.textContent || "");
 check(revealed, "revealing the first check shows the real performance-scale answer", () => "revealed answer: " + JSON.stringify(revealedAnswer));
 
+// AR 623-3 (14 Feb 2025), para 1-9d: potential comments on an NCOER are
+// reserved for the senior rater, so the rater's example may not recommend
+// promotion, schooling or an assignment.
+const raterField = await page.evaluate(() => {
+  const f = window.G.store.seed().forms.forms.find((x) => x.id === "da4856ncoer");
+  return f.sections.flatMap((s) => s.fields || []).find((x) => x.id === "raterComments");
+});
+check(!!raterField && !/promot|school|potential|assign|ahead of peers/i.test(raterField.example.join(" ")) && /para 1-9d/.test(raterField.guide),
+  "the rater's overall-comments example is about performance only, and the guide says potential belongs to the senior rater", () => JSON.stringify(raterField));
+
 // ============================================================
 // 4) FILL TAB - all real fields render, in order, across Administrative +
 //    Part IV + Part V (built from the fixture's own field ids, not a

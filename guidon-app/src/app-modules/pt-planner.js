@@ -629,8 +629,10 @@
                 { title:"Delete this session?", okText:"Delete", danger:true });
               if (!go) { del.removeAttribute("aria-disabled"); return; }
               var filtered = customSessions.filter(function (s) { return s.id !== cs.id; });
+              // Not saved means not deleted: it would be back after a restart.
+              // saveCustomSessions() has already said so on screen.
+              if (!(await saveCustomSessions(filtered))) { del.removeAttribute("aria-disabled"); return; }
               customSessions = filtered;
-              await saveCustomSessions(customSessions);
               // Degrade any day/date that pointed at the deleted session
               // right away - the same "unknown id -> plain custom PT" rule
               // normalizeEntry() already applies to a stranger's plan file,
