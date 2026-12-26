@@ -45,8 +45,10 @@ jobs:
           node-version: 24
       - name: Study schedule still matches the web app
         run: node tools/export-schedule-vectors.mjs --check
+      - name: Fitness and promotion arithmetic still match the web app
+        run: node tools/export-tool-vectors.mjs --check
       - name: Export content
-        run: node tools/export-content.mjs
+        run: node tools/export-content.mjs && node tools/export-reference.mjs
       - name: Test
         run: swift test --package-path Packages/GuidonCore
 
@@ -62,7 +64,7 @@ jobs:
         with:
           node-version: 24
       - name: Export content
-        run: node tools/export-content.mjs
+        run: node tools/export-content.mjs && node tools/export-reference.mjs
 
       - name: Build the installable file (unsigned)
         run: |

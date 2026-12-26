@@ -28,6 +28,8 @@ public struct StudyProgress: Codable, Equatable, Sendable {
     public var boardDay: String?
     public var tier: String?
     public var mosOptIn: Set<String> = []
+    /// Everything outside the study bank. nil in files saved by 0.1.0.
+    public var tools: ToolData?
 
     public init() {}
 
@@ -87,6 +89,11 @@ public struct StudyProgress: Codable, Equatable, Sendable {
         boardDay = boardDay ?? other.boardDay
         tier = tier ?? other.tier
         mosOptIn.formUnion(other.mosOptIn)
+        if let theirs = other.tools {
+            var ours = tools ?? ToolData()
+            ours.merge(theirs)
+            tools = ours
+        }
         return (cards, new.count)
     }
 
