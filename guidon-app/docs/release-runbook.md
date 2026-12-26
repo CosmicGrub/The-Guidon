@@ -122,9 +122,8 @@ The hand-off, after step 4 above:
 4. Prove the signer is the same one every earlier GUIDON build used - a
    different key means Android refuses to update an installed copy:
    - `apksigner verify --print-certs app-release.apk` - the SHA-256 must be
-     `83a0cae688a714aa008022d9ab8be5840d327c7b0f6e673e426fe113ed1e1da2`
-     (the value `release-assets.yml` pins; background in
-     `docs/android-signing-continuity.md`)
+     the value in `android/signing-cert.sha256` (`release-assets.yml` checks
+     the same file; background in `docs/android-signing-continuity.md`)
    - `keytool -printcert -jarfile app-release.aab` - same certificate
    - `aapt2 dump badging app-release.apk` - `versionName` is X.Y.Z and
      `versionCode` is the number in `android/app/build.gradle`

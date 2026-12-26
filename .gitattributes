@@ -19,6 +19,7 @@
 *.rs     text eol=lf
 *.toml   text eol=lf
 *.gradle text eol=lf
+*.cmd    text eol=crlf
 *.properties text eol=lf
 *.xml    text eol=lf
 *.yml    text eol=lf

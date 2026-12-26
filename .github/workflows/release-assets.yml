@@ -281,12 +281,15 @@ jobs:
           # then require the exact pinned signer certificate below.
           jarsigner -verify "$AAB"
 
-          # Canonical signer identity is anchored to the owner-supplied
-          # GUIDON-1.4.7-release.apk and independently confirmed against the
-          # v1.9.0 APK/AAB release pair. APKs/AABs expose the public signer
-          # certificate, never the private key; the Actions keystore secret
-          # must therefore contain the private key corresponding to this cert.
-          expected_digest="83a0cae688a714aa008022d9ab8be5840d327c7b0f6e673e426fe113ed1e1da2"
+          # The one signer this app releases with is pinned in
+          # android/signing-cert.sha256 (public certificate fingerprint, read
+          # from the tag being built; docs/android-signing-continuity.md). The
+          # Actions keystore secret must hold the private key for that cert.
+          expected_digest="$(tr -d '[:space:]' < android/signing-cert.sha256)"
+          if ! printf '%s' "$expected_digest" | grep -Eq '^[0-9a-f]{64}$'; then
+            echo "::error::android/signing-cert.sha256 does not hold a SHA-256 fingerprint."
+            exit 1
+          fi
           # apksigner labels the signer differently across Build Tools releases
           # (e.g. "Signer #1" versus "V2 Signer"); match the stable digest suffix.
           apk_digest="$("$APKSIGNER" verify --print-certs "$APK" | sed -n -E 's/^.*certificate SHA-256 digest:[[:space:]]*//p' | head -1 | tr '[:upper:]' '[:lower:]' | tr -d ':')"
