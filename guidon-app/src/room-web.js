@@ -226,7 +226,7 @@
            terminal; reconnect() then calls send() again, which reopens a
            fresh socket right here via ensureSocket() above. */
         /* Say HOW it closed: the relay's own close code (4001 seat taken, 4004
-           room full, ...) and whether the socket ever opened (it did not: the
+           room full, 4007 no such room, ...) and whether the socket ever opened (it did not: the
            host was never reached). studygroup.js turns that into plain words. */
         if (closeHandler) { try { closeHandler({ code: ev && typeof ev.code === "number" ? ev.code : 0, opened: everOpened }); } catch (e) {} }
       };
