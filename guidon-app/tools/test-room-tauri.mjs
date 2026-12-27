@@ -407,7 +407,9 @@ try {
     await hostless.opened;
     hostless.send(mk("ZULU-YANKEE-99", "PEERCCCC", "hello", { name: "C", bankSig: "b" }));
     const noHost = await until(() => page.evaluate(async () => ((await window.__GUIDON_ROOM__.stats()).droppedBy || {})["no-host"] >= 1 ? true : null), 3000);
-    noHost.hit ? ok("(7) a peer in another room code gets nothing (dropped no-host, as the Node reference does)") : bad("(7) hostless room: " + JSON.stringify(await page.evaluate(() => window.__GUIDON_ROOM__.stats())));
+    noHost.hit ? ok("(7) a peer in another room code reaches no one (dropped no-host, as the Node reference does)") : bad("(7) hostless room: " + JSON.stringify(await page.evaluate(() => window.__GUIDON_ROOM__.stats())));
+    const hostlessClosed = await Promise.race([hostless.closed, sleep(3000).then(() => null)]);
+    hostlessClosed && hostlessClosed.code === 4007 ? ok("(7) ...and is told so: closed 4007 \"" + hostlessClosed.reason + "\"") : bad("(7) hostless close: " + JSON.stringify(hostlessClosed));
     hostless.ws.close();
     const asHost = wsClient(S.wsUrl(wsBase, ROOM, "host"));
     const h2 = await Promise.race([asHost.closed, sleep(3000).then(() => null)]);
