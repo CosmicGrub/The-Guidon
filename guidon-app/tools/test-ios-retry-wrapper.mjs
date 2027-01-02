@@ -260,7 +260,7 @@ polls() { cat "$FAKE/polls" 2>/dev/null || echo 0; }
 running() { n="$(polls)"; [ "$n" -ge "$START" ] && [ "$n" -lt "$DIE" ]; }
 case "$1" in
   list) echo '{"devices":{"com.apple.CoreSimulator.SimRuntime.iOS-26-5":[{"name":"Phone A","udid":"U1","isAvailable":true}]}}' ;;
-  launch) exec sleep 60 ;;
+  launch) [ "$PAINTED" = 1 ] && echo "[log] - GUIDON_PAINTED"; [ "$PAINTED" = late ] && { sleep 5; echo "[log] - GUIDON_PAINTED"; }; exec sleep 60 ;;
   spawn) case "$3" in
       launchctl) echo $(( $(polls) + 1 )) > "$FAKE/polls"; if running; then echo "4242 0 UIKitApplication:app.guidon.trainer[1]"; fi ;;
       *) exec sleep 60 ;;
@@ -275,7 +275,7 @@ exit 0
     await mkdir(fake, { recursive: true });
     const r = spawnSync(BASH, ["-c", 'export PATH="$FAKE_BIN:$PATH"; exec bash "$1"', "bash", fwd(path.join(HERE, "ios-simulator-run.sh"))], { encoding: "utf8", timeout: 45000,
       env: { ...process.env, FAKE_BIN: fwd(bin), FAKE: fwd(fake), APP_PATH: "/tmp/App.app", DEVICES: "Phone A", BUNDLE_ID: "app.guidon.trainer", IOS_EVIDENCE_DIR: fwd(path.join(fake, "evidence")), HOME: fwd(fake),
-        GITHUB_STEP_SUMMARY: "", SETTLE: "1", LAUNCH_WAIT: "8", START: "1", DIE: "999", STUCK: "0", ...env } });
+        GITHUB_STEP_SUMMARY: "", SETTLE: "1", LAUNCH_WAIT: "8", START: "1", DIE: "999", STUCK: "0", PAINTED: "0", ...env } });
     return { code: r.status, log: (r.stdout || "") + (r.stderr || "") };
   };
   const slow = await verify({ START: "3" });
@@ -286,6 +286,10 @@ exit 0
   check(died.code === 1 && /Phone A \| FAIL \| process died after launch/.test(died.log), "an app that starts and then goes away is still 'process died after launch'", `exit ${died.code}\n${died.log}`);
   const stuck = await verify({ START: "2", STUCK: "1" });
   check(stuck.code === 1 && /Phone A \| FAIL \| never progressed past the launch screen/.test(stuck.log), "an app that starts late and stays on the launch screen is still red", `exit ${stuck.code}\n${stuck.log}`);
+  const drawn = await verify({ START: "2", STUCK: "1", PAINTED: "1" });
+  check(drawn.code === 0 && /Phone A \| PASS/.test(drawn.log) && /already drawn its first screen/.test(drawn.log), "two equal frames pass when a late app says it had drawn its first screen before the first one was saved", `exit ${drawn.code}\n${drawn.log}`);
+  const late = await verify({ START: "0", STUCK: "1", PAINTED: "late", SETTLE: "5" });
+  check(late.code === 1 && /never progressed past the launch screen/.test(late.log), "...but not when it says so only after that frame: the screen should have changed", `exit ${late.code}\n${late.log}`);
   const flake = await run(["Phone A|1|fail:app never started; never progressed past the launch screen", "Phone A|2|pass"], { devices: "Phone A" });
   check(flake.code === 0 && flake.callsFor("Phone A") === 2, "'app never started' is retried once, like the other runner faults", `exit ${flake.code}\n${flake.log}`);
 }

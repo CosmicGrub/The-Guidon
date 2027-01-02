@@ -256,6 +256,15 @@ for raw in "${DEVICE_LIST[@]}"; do
     xcrun simctl io "$udid" screenshot "$early" >/dev/null 2>&1 || true
   fi
 
+  # A busy runner can take longer over one screenshot than the app takes to
+  # draw itself. Then the "launch screen" frame already shows the finished app,
+  # the settled frame is identical, and a healthy app was called stuck (PR 317,
+  # December 2026: both frames were the welcome screen, on two devices, twice
+  # each). So note whether the app had already said it drew its first screen
+  # (GUIDON_PAINTED, tools/build.mjs) by the time the reference frame was saved.
+  painted=0
+  if grep -aq 'GUIDON_PAINTED' "$dir/console.log" 2>/dev/null; then painted=1; fi
+
   # web/index.html was ~4.3 MB with a 1,014-card seed when SETTLE=12 was
   # picked; the collective/desktop work landed since then grew it to
   # ~12.8 MB (measured 2026-09-05/06 - room core, capability registry,
@@ -388,7 +397,9 @@ sys.stdout.write("\n")
       progress="$(python3 "$CHECK" --compare "$early" "$shot" 2>&1)"
       prc=$?
       say "progress: $progress"
-      if [ "$prc" -eq 1 ]; then
+      if [ "$prc" -eq 1 ] && [ "$painted" -eq 1 ]; then
+        say "progress: the app had already drawn its first screen when the first frame was saved (GUIDON_PAINTED), so equal frames are the settled app"
+      elif [ "$prc" -eq 1 ]; then
         status="FAIL"
         detail="${detail:+$detail; }never progressed past the launch screen"
         err "$name: the screen never changed after launch - stuck on the launch screen"

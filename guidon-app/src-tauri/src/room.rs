@@ -40,7 +40,8 @@
 //!   claim on a live seat is refused (4006 "seat held") and the old socket
 //!   keeps the seat (B8: a fingerprint is public, a token is not);
 //!   a `role=host` socket is refused (4002 - the page IS the host); a peer
-//!   whose URL names another room gets nothing (dropped no-host); the 9th
+//!   whose URL names another room is closed 4007 "no such room" (dropped
+//!   no-host), so a wrong code is told apart from a full room; the 9th
 //!   bound peer is refused (4004 "room full", SEAT_CAP = the hotspot cap);
 //!   a connection sustaining more than MAX_FRAMES_PER_SEC text frames in a
 //!   rolling one-second window is flood-closed (4005) before its frame ever
@@ -1108,6 +1109,13 @@ impl Relay {
         }
         match bound {
             None => {
+                // A peer whose URL names another room typed a wrong code (or
+                // the host closed it). Say so with 4007 instead of leaving
+                // the socket open in silence until the page gives up.
+                if !role_host && url_room != self.code {
+                    self.close(id, 4007, "no such room", CLOSE_GRACE_MS);
+                    return self.drop_frame(id, "no-host");
+                }
                 if let Some(prev) = self.find_bound(&url_room, &from, id) {
                     // B8: the fingerprint is public (every frame and roster
                     // shows it), so claiming it is not enough to take a live
@@ -2624,10 +2632,11 @@ mod tests {
         let (h, mut hrx) = pair(&mut r, "127.0.0.1:9", ROOM, true);
         assert_eq!(drain(&mut hrx), vec![Out::Close { code: 4002, reason: "room already has a host".into(), grace_ms: CLOSE_GRACE_MS }]);
         assert_eq!(r.on_text(h, &wire_encode(&frame("NODEHOST", "end", json!({})), None)), Inbound::Dropped("closing"), "a refused host injects nothing");
-        let (c, _crx) = pair(&mut r, "127.0.0.1:4", "ZULU-YANKEE-99", false);
+        let (c, mut crx) = pair(&mut r, "127.0.0.1:4", "ZULU-YANKEE-99", false);
         let mut other = frame("PEERCCCC", "hello", json!({ "name": "C", "bankSig": "b" }));
         other["room"] = json!("ZULU-YANKEE-99");
         assert_eq!(r.on_text(c, &wire_encode(&other, None)), Inbound::Dropped("no-host"));
+        assert_eq!(drain(&mut crx), vec![Out::Close { code: 4007, reason: "no such room".into(), grace_ms: CLOSE_GRACE_MS }], "a wrong room code is told so, not left in silence");
     }
 
     /// B8: a live seat's fingerprint is public, so claiming it must not take
