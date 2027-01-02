@@ -148,13 +148,17 @@ truth.creed && truth.creed.fullTextLength === 0 && truth.creed.lineCount === 0 &
 //     basis      "us-gov-work" | "pd-age" | "permission"   ("unknown" fails)
 //     evidence   a citation or address a reviewer can open
 //     checkedOn  YYYY-MM-DD, the day somebody actually checked
-// The ten records below shipped before this rule, all citing an official Army
-// issuing body; they are listed by id so the list cannot quietly grow. A NEW
-// text needs a rights record - it does not get added here. (A Soldier's own
+// The seven records below shipped before this rule, all citing an official
+// Army issuing body; they are listed by id so the list cannot quietly grow. A
+// NEW text needs a rights record - it does not get added here. (Three more -
+// the Night Stalker Creed, the Combat Medic Prayer and the Cadet Creed - were
+// taken out of the app in December 2026 because no author or permission could
+// be found; one comes back only with a full rights record. Test 2b below
+// holds that they stay out until then.) (A Soldier's own
 // "My unit" text is not bundled, so it is outside this gate by construction:
 // tools/test-recite-user-text.mjs proves it never enters this content.)
-const SHIPPED_BEFORE_THE_RULE = ["creed-4", "creed-5", "creed-7", "creed-soldiers", "creed-nco", "creed-ranger", "creed-army-values",
-  "creed-night-stalker", "creed-combat-medic", "creed-cadet"];
+const SHIPPED_BEFORE_THE_RULE = ["creed-4", "creed-5", "creed-7", "creed-soldiers", "creed-nco", "creed-ranger", "creed-army-values"];
+const HELD_FOR_RIGHTS = ["creed-night-stalker", "creed-combat-medic", "creed-cadet"];
 const rightsGate = await page.evaluate((grandfathered) => {
   const BASES = ["us-gov-work", "pd-age", "permission"];
   const str = (v) => typeof v === "string" && v.trim().length > 0;
@@ -181,6 +185,19 @@ const rightsGate = await page.evaluate((grandfathered) => {
 rightsGate.textRecords > 0 && rightsGate.offenders.length === 0
   ? ok("every bundled text to recite (" + rightsGate.textRecords + " records, seed and content files together) either predates the rule by id or records why GUIDON may reproduce it")
   : bad("bundled text with no recorded rights basis: " + JSON.stringify(rightsGate.offenders) + " (" + rightsGate.textRecords + " text records seen)");
+// 2b. The three creeds held for a rights record are not bundled at all (not
+// merely hidden in a list), unless one comes back WITH a complete record.
+const held = await page.evaluate((ids) => {
+  const seed = window.GUIDON_SEED, out = [];
+  (seed.creeds || []).concat(seed.board.questions || []).forEach((r) => {
+    if (r && ids.indexOf(r.id) !== -1 && !(r.rights && r.rights.basis && r.rights.basis !== "unknown")) out.push(r.id);
+  });
+  const html = document.documentElement.innerHTML;
+  return { records: out, titles: ["Night Stalker Creed", "Combat Medic Prayer", "The Cadet Creed"].filter((t) => html.indexOf(t) !== -1) };
+}, HELD_FOR_RIGHTS);
+held.records.length === 0 && held.titles.length === 0
+  ? ok("the Night Stalker Creed, Combat Medic Prayer and Cadet Creed stay out of the app until a rights record comes with them")
+  : bad("a creed held for rights is back without a rights record: " + JSON.stringify(held));
 const sc = rightsGate.selfCheck;
 sc.noRights === true && sc.unknownBasis === true && sc.noDate === true && sc.complete === false && sc.titleOnly === false
   ? ok("the rule rejects text with no rights record, an \"unknown\" basis or no check date, and accepts a complete record or a title-only entry")

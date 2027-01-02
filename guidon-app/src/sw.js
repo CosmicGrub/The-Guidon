@@ -47,6 +47,18 @@ function isOwnDocument(url) {
  * it from the copy already on the device instead of downloading it again. */
 const HASHED = /\.[0-9a-f]{12}\.json$/;
 
+/* The Library's original PDFs, each with a hash of its contents. One is saved
+ * the first time it is opened, in a cache of its own that updates leave alone:
+ * inside the versioned cache above, every update deleted all of them, and the
+ * regulation someone had saved for the field was gone at the next one. The hash
+ * is in the saved name, so a republished PDF is fetched again. */
+const DOCS = JSON.parse("__GUIDON_DOCS_JSON__");
+const DOCS_CACHE = "guidon-docs";
+function savedDocName(url) {
+  const file = url.pathname.startsWith(SCOPE_PATH + "docs/") ? decodeURIComponent(url.pathname.slice(SCOPE_PATH.length + 5)) : "";
+  return Object.prototype.hasOwnProperty.call(DOCS, file) ? new URL("./docs/" + encodeURIComponent(file) + "?h=" + DOCS[file], self.location).href : null;
+}
+
 // The one entry the fetch handler's navigation path depends on cache-first
 // (see "req.mode === navigate" below) - if this specifically didn't cache,
 // the install must not be accepted as successful.
@@ -97,8 +109,14 @@ self.addEventListener("activate", (event) => {
     (async () => {
       const names = await caches.keys();
       await Promise.all(
-        names.filter((n) => n.startsWith("guidon-") && n !== CACHE).map((n) => caches.delete(n))
+        names.filter((n) => n.startsWith("guidon-") && n !== CACHE && n !== DOCS_CACHE).map((n) => caches.delete(n))
       );
+      // Saved PDFs this version no longer ships, or ships changed.
+      try {
+        const docs = await caches.open(DOCS_CACHE);
+        const current = Object.keys(DOCS).map((f) => savedDocName(new URL("./docs/" + encodeURIComponent(f), self.location)));
+        await Promise.all((await docs.keys()).filter((r) => !current.includes(r.url)).map((r) => docs.delete(r)));
+      } catch (e) { /* only tidying: never a reason to fail the update */ }
       await self.clients.claim();
     })()
   );
@@ -146,18 +164,23 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  const docName = savedDocName(url);
   event.respondWith(
     (async () => {
-      const cached = await caches.match(req, { ignoreSearch: true });
+      const cached = docName
+        ? await caches.match(docName, { cacheName: DOCS_CACHE })
+        : await caches.match(req, { ignoreSearch: true });
       if (cached) return cached;
       try {
-        const res = await fetch(req);
+        // "no-cache" for a whole PDF: the browser's own copy may be the old
+        // edition, and it must not be saved under the new one's hash.
+        const res = await fetch(docName && !req.headers.has("range") ? new Request(url.href, { cache: "no-cache" }) : req);
         // Only a whole, plain 200 is saved: a partial (206) answer to a ranged
         // request cannot be stored, and a half file must never stand in for
         // the real one when the signal is gone.
         if (res && res.status === 200 && res.type === "basic") {
-          const cache = await caches.open(CACHE);
-          cache.put(req, res.clone()).catch(() => { /* storage full: the network answer still goes through */ });
+          const cache = await caches.open(docName ? DOCS_CACHE : CACHE);
+          cache.put(docName || req, res.clone()).catch(() => { /* storage full: the network answer still goes through */ });
         }
         return res;
       } catch (e) {
@@ -168,7 +191,7 @@ self.addEventListener("fetch", (event) => {
             "<!doctype html><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
             "<title>Not saved yet</title><body style=\"font:16px/1.5 system-ui,sans-serif;margin:24px\">" +
             "<h1 style=\"font-size:20px\">Not saved on this device yet</h1>" +
-            "<p>This document is not saved on this device yet. Connect to the internet once to open it, and it will open without a signal until GUIDON next updates.</p>" +
+            "<p>This document is not saved on this device yet. Connect to the internet once to open it, and it will open without a signal after that.</p>" +
             "<p>Then go back to GUIDON to keep working.</p></body>",
             { status: 503, headers: { "content-type": "text/html; charset=utf-8" } }
           );

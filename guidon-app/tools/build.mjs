@@ -913,7 +913,12 @@ async function main() {
   // Simulator collector (tools/ios-simulator-run.sh, `simctl launch
   // --console-pty`) gets a probe out of a shell where no hash can be typed.
   // Off by default; ci.yml's ordinary builds never set it.
-  const capsProbeFlag = process.env.GUIDON_CAPS_PROBE === "1" ? `\nwindow.GUIDON_CAPS_PROBE = true;` : "";
+  // The same flag prints GUIDON_PAINTED once the app's own first screen (the
+  // welcome overlay, or a route in place of "Loading GUIDON") has been through
+  // two animation frames. The Simulator collector needs that to tell a stuck
+  // launch screen from an app that was drawn before its first screenshot.
+  const PAINTED = `(function paint(){var o=document.getElementById("ob-overlay"),r=document.getElementById("route");if(o||(r&&r.childElementCount&&!/Loading GUIDON/.test(r.textContent)))requestAnimationFrame(function(){requestAnimationFrame(function(){console.log("GUIDON_PAINTED")})});else setTimeout(paint,100)})();`;
+  const capsProbeFlag = process.env.GUIDON_CAPS_PROBE === "1" ? `\nwindow.GUIDON_CAPS_PROBE = true;\n${PAINTED}` : "";
   const WEB_MARK = `window.GUIDON_SINGLEFILE = false;\nwindow.GUIDON_FORK = "web";${capsProbeFlag}`;
   standalone = sub(standalone, SINGLEFILE_ANCHOR, STANDALONE_MARK, "fork marker (standalone)");
   assertRouteModulesPresent(standalone, "dist/guidon-standalone.html");
@@ -1010,11 +1015,13 @@ async function main() {
   //     into the installed APK's local assets, no network or cache involved.
   const docsSourceDir = "docs-source";
   const pdfFiles = (await readdir(docsSourceDir).catch(() => [])).filter((f) => f.endsWith(".pdf"));
+  const docHashes = {};
   if (pdfFiles.length) {
     await mkdir(join(WEB, "docs"), { recursive: true });
     let pdfBytes = 0;
     for (const f of pdfFiles) {
       await copyFile(join(docsSourceDir, f), join(WEB, "docs", f));
+      docHashes[f] = createHash("sha256").update(await readFile(join(docsSourceDir, f))).digest("hex").slice(0, 12);
       pdfBytes += (await stat(join(docsSourceDir, f))).size;
     }
     console.log(`  web/docs/                     ${pdfFiles.length} source PDFs, ${(pdfBytes / 1048576).toFixed(1)} MB (not in dist/, not precached)`);
@@ -1154,6 +1161,11 @@ async function main() {
   // stringify produces the JSON text, the outer one produces a correctly
   // escaped JS string literal to sit inside JSON.parse("...") in sw.js.
   swSrc = swSrc.replace('"__GUIDON_PRECACHE_JSON__"', JSON.stringify(JSON.stringify(precache)));
+  // The original PDFs' content hashes (DOCS in src/sw.js): a saved PDF outlives
+  // updates until its own contents change. A changed PDF changes sw.js, which
+  // is what makes a browser install the new worker.
+  if (!swSrc.includes('"__GUIDON_DOCS_JSON__"')) throw new Error("build: sw.js docs placeholder missing");
+  swSrc = swSrc.replace('"__GUIDON_DOCS_JSON__"', JSON.stringify(JSON.stringify(docHashes)));
   await writeFile(join(WEB, "sw.js"), swSrc);
 
   await copyFile("src/manifest.webmanifest", join(WEB, "manifest.webmanifest"));
