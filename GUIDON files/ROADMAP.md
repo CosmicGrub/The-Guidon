@@ -506,8 +506,11 @@ group runs no longer land in the device owner's personal attempt record.
   complete rights record (`tools/test-spirit-of-the-cav.mjs` holds that).
 - **Frozen scenario choices** whose feedback does not fit the choice
   (`tools/fixtures/scenario-feedback-match-baseline.json`, 373 at the start).
-  Being redrafted in batches of about 50 for an owner or subject-matter
-  spot-check (December 2026); the fixture's length is the live count. Plus the
+  All 373 redrafted in 8 PRs (#318-#321, #323-#326, merged 2 Jan 2027); the
+  fixture is empty, so any new mismatch fails CI. Still to do: the owner or a
+  subject-matter expert spot-checks the 8 review sheets (flags listed in each:
+  "DelacruzA" name, JER personal use, SHARP reporting duty, AR 600-85 paragraph
+  numbers, 9-line Line 8 now "US Civilian"). Plus the
   v1.18.1 content follow-ups (counseling cadence wording, `doc-promotions`
   SGT TIS/TIG, `sgb-l1` quote).
 - **ESP32 deck picker** never tried on the physical handheld.
