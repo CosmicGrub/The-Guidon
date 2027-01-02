@@ -202,7 +202,7 @@ the history of every deliberate removal - is `guidon-app/tools/content-manifest.
 | Dictionary terms | 3,651 |
 | MOS entries | 164 |
 | Career management fields | 27 |
-| Creeds, mottoes and identities | 19 |
+| Creeds, mottoes and identities | 16 |
 | PRT exercises | 33 |
 | Curriculum courses | 26 |
 | DA 4856 counseling examples | 59 |
