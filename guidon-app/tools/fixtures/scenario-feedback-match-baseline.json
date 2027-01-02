@@ -1,28 +1,4 @@
 {
   "note": "Scenario choices that violated the feedback-matches-choice rules (A own words, B better fit elsewhere, C swap) when the rules were added (GP-01, 2026-11). Each needs an SME read; fix the feedback and delete the entry. The suite fails on a stale entry.",
-  "entries": [
-    "sc_morale_build/s3/0",
-    "sc_pregnancy_profile/s1/1",
-    "sc_pregnancy_profile/s3/0",
-    "sc_pregnancy_profile/s3/1",
-    "sc_range_safety/s1/1",
-    "sc_range_safety/s2/0",
-    "sc_range_safety/s2/1",
-    "sc_roommate_alcohol/s1/0",
-    "sc_roommate_alcohol/s1/1",
-    "sc_roommate_alcohol/s3/1",
-    "sc_sharp_report/s1/0",
-    "sc_sharp_report/s1/1",
-    "sc_sharp_report/s2/1",
-    "sc_sharp_report/s3/0",
-    "sc_sharp_report/s3/1",
-    "sc_sharp_report/s4/0",
-    "sc_sharp_report/s4/1",
-    "sc_underage_barracks/s1/1",
-    "sc_underage_barracks/s2/1",
-    "sc_urinalysis_rx/s1/0",
-    "sc_urinalysis_rx/s1/2",
-    "sc_urinalysis_rx/s3/0",
-    "sc_urinalysis_rx/s3/1"
-  ]
+  "entries": []
 }
