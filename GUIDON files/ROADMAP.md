@@ -477,56 +477,46 @@ Source: `GUIDON files/AUDIT-2026-09.md` section 6 (the audit of PRs #172-#183 an
 
 **Shipped from the old "Later" list (v1.17.0):** data-driven What's New; the legal package as a verified, version-stamped artifact; the macOS launch proof, the optional fixed-name Mac file and the notarization path (the owner switched the in-app Mac button to a direct download (`MAC_DIRECT_LINK = true`) on 2026-09-26, after v1.17.0's first real Apple run passed the launch proof); Study Rooms carrying PT plans and Team Training sessions; lanes on the ESP32 handheld (compiles and host-tests in CI; deck picker still to be tried on the physical device); per-unit content packs, built as opt-in "Unit decks" on the device (Settings -> Study Preferences) rather than through the build-time content-pack API, so a unit's cards can never enter the shipped bank, the ESP32 export or Study Rooms (see `guidon-app/docs/unit-packs.md`).
 
-**Later:** Board Simulator run history rolled up into the Readiness screen (in review: PR #304); a leader-side results view for Team Training (in review: PR #305; audit decision 16 still open); the owner-only items below.
+**Shipped from the "Later" list (December 2026, unreleased):** Board Simulator run history rolled up into the Readiness screen (PR #304); a leader-side results view for Team Training (PR #305; audit decision 16 still open). **Later:** the owner-only items below.
 
 **Owner decisions outstanding:** listed in the audit's section 5 (twenty items: repository settings, rights and content, product behaviour, release and platform).
 
 ## 3h. OPEN: follow-ups logged by earlier releases (Dec 2026 review)
 
 Each of these was found and written down by a release or audit, then not
-fixed. Checked against `main` at 4dde584 on 2026-12-17. Remove a line in
-the same change that fixes it. As of 2026-12-18, a fix for each line marked
-"in review" is waiting in the pull request named.
+fixed. First checked against `main` at 4dde584 on 2026-12-17; refreshed
+2026-12-22 after the December roadmap wave (PRs #297-#306) merged. Remove a
+line in the same change that fixes it.
 
-- **Study Rooms seat takeover (B8, CHANGELOG v1.18.1).** Both relays
-  (`src-tauri/src/room.rs` and `tools/room-server.mjs`) replace an existing
-  seat's socket on a bare `from` claim. Fix: replace only after a valid
-  `welcome`/token, and send a `reject` frame with a reason before close 4004.
-  In review: PR #298 (new close code 4006).
-- **UX audit A1-A8** (December 2026, Fold cover dock, Sections grid, Board
-  Drill fold, compact rail, tap targets). In review: PRs #299 and #301.
-- **iOS/WebKit ratchet** (`tools/ios-webkit-baseline.json`): 16 defects and
-  one unbounded `75vh` still tolerated (AUDIT-2026-09 decision 19). The
-  input-zoom and iPad Board Drill entries are in review in PR #299.
-- **AR 710-2 to AR 710-4 pass** (AUDIT-2026-09 decision 9): references remain
-  in the 92A board supplement, the 92A scenarios and the supply-discipline
-  content pack. In review: PR #302 (AR 710-4, 15 Apr 2026), which also moves
-  the property doctrine, lesson, scenario and DA 3161/2062/1687/2765
-  citations. DD Form 1750 still cites DA Pam 710-2-1 and needs a source.
-- **Rights records** for `creed-night-stalker`, `creed-combat-medic` and
-  `creed-cadet` (AUDIT-2026-09 decision 6). Checked 2026-12-18: public
-  copies (AUSA, AMEDD Regiment, ROTC battalion pages) name no author, so no
-  basis could be verified. Needs the owner or the issuing unit.
-- **373 frozen scenario choices** whose feedback does not fit the choice
-  (`tools/fixtures/scenario-feedback-match-baseline.json`), plus the
+Closed by the December wave: the Study Rooms seat takeover (B8, close code
+4006, PR #298) and its reject-reason half (a wrong room code now closes 4007
+"no such room" instead of silence; a version mismatch was already the host's
+reject frame); UX audit A1-A8 (#299, #301); the AR 710-2 to AR 710-4 pass
+(#302), with DD Form 1750 re-cited to the form itself and AR 710-4 (the
+Army Publishing Directorate lists no prescribing directive for it); the flow
+audit and the 344px Readiness heatmap overlap (#303, #306). Also closed: AUDIT-2026-09 decision 16, Team Training
+group runs no longer land in the device owner's personal attempt record.
+
+- **iOS/WebKit ratchet** (`tools/ios-webkit-baseline.json`): DONE 2026-12-26, the
+  list is empty. The 96px rails (600-799px and Fold5) keep 32px pin stars (A5).
+- **Three creeds held for rights**: `creed-night-stalker`, `creed-combat-medic`
+  and `creed-cadet` (AUDIT-2026-09 decision 6). Public copies (AUSA, AMEDD
+  Regiment, ROTC battalion pages) name no author, so on 2026-12-26, with the
+  owner's approval, they were taken out of the app. One comes back only with a
+  complete rights record (`tools/test-spirit-of-the-cav.mjs` holds that).
+- **Frozen scenario choices** whose feedback does not fit the choice
+  (`tools/fixtures/scenario-feedback-match-baseline.json`, 373 at the start).
+  Being redrafted in batches of about 50 for an owner or subject-matter
+  spot-check (December 2026); the fixture's length is the live count. Plus the
   v1.18.1 content follow-ups (counseling cadence wording, `doc-promotions`
-  SGT TIS/TIG, `sgb-l1` quote). Need a subject-matter read.
-- **Contrast leftovers** (v1.18.0): focus rings and input borders under 3:1
-  in many themes, 117 raw accent-colour texts, SVG chart text unmeasured.
-- **Scheduler deferrals** (v1.18.0 item 4): end-of-pass panel, cap
-  intervals at the board date.
-- **Activity flows never played through end to end** at Fold and tablet
-  sizes (Quiz, Rapid Fire, Mock Board, scenarios, Forms, Study Rooms). Walked
-  2026-12-18 at 344, 884 and 1280px: no overflow, no console errors;
-  sentence-length text set in capitals fixed in PR #303. Still open: the
-  Readiness "All Categories" heatmap's column headers overlap at 344px.
+  SGT TIS/TIG, `sgb-l1` quote).
 - **ESP32 deck picker** never tried on the physical handheld.
 
 ## 3j. iPhone (2026-12-23): what is done, what only the phone can prove, what a native app needs
 
 The iPhone version is the Home Screen web app. The start-up, file-saving, PDF, launch-image and status-bar work is in CHANGELOG "Unreleased"; `tools/test-ios-home-screen.mjs` guards it with stand-ins for the two things a test browser lacks (the Home Screen flag and the share sheet).
 
-**By hand on the owner's iPhone 17 Pro Max, from the Home Screen icon:** (1) Export backup opens the share sheet, Save to Files works, and GUIDON is still there afterwards; (2) Library, any publication, Original PDF opens every page in the app chosen; (3) a cold start shows the guidon on dark, not a blank screen (export a backup, then remove and re-add the icon first: iOS reads the icon and launch images only when it is added, and removing it can delete progress); (4) on Field Manual the clock and battery are readable; (5) a "Print / Save as PDF" button opens the print sheet. Item 5 is untested: old reports say iOS ignores printing from Home Screen apps, nothing current confirms it, and nothing was changed.
+**By hand on the owner's iPhone 17 Pro Max, from the Home Screen icon:** (1) Export backup opens the share sheet, Save to Files works, and GUIDON is still there afterwards; (2) Library, any publication, Original PDF opens every page in the app chosen; (3) a cold start shows the guidon on dark, not a blank screen (export a backup, then remove and re-add the icon first: iOS reads the icon and launch images only when it is added, and removing it can delete progress); (4) on Field Manual the clock and battery are readable; (5) a "Print / Save as PDF" button opens the print sheet; (6) held sideways, the side menu is clear of the Dynamic Island; (7) after an update is published, reopening the app from its icon offers "Update now". Item 5 is untested: old reports say iOS ignores printing from Home Screen apps, nothing current confirms it, and nothing was changed.
 
 **A native iPhone app.** `ios/App` already builds and runs in the Simulator on every change. Installing it on a phone needs Apple signing, which only the owner can set up:
 - *Apple Developer Program*, 99 USD a year: a signed build could then come from the existing GitHub Mac runners and reach the phone through TestFlight. Still to build: a signed release lane, with the certificate and App Store Connect key kept as repository secrets (the repo holds none today, by design, so that is an owner decision).
@@ -556,7 +546,7 @@ Small, real items — not urgent, not forgotten.
 - **`GUIDON_MASTERFILE.md` and `GUIDON_PROJECT_MAP.md` numbers drift between updates** — both documents say so about themselves. Prefer deriving a figure live (`tools/declared-routes.mjs`, or a direct seed query) over trusting a hand-written count in either document, this one included, if the figure matters for a real decision.
 - **Dependabot alerts and security updates are disabled repo-wide** (confirmed round 8, `gh api repos/.../security_and_analysis`) — the repo is public, so this costs nothing to enable, but it's a GitHub repo setting, not code, so it falls under the same standing exclusion as other repo-security-settings recommendations (§4 above): flagged for the user, never auto-toggled. This is *why* the `@xmldom/xmldom` advisory below sat unnoticed — a transitive dev-only advisory that never generated a scheduled-bump PR because it's a security-triggered update and those are off.
 - **`@xmldom/xmldom` 0.9.10→0.9.12** (dev-only, via `@capacitor/cli`→`plist`) — APPLIED round 9, lockfile-only bump (`plist` already allows `^0.9.10`, so no `package.json` change was needed). Re-checked before applying because this bullet's own prior wording ("zero-risk... low urgency") undersold it: the resolved 0.9.10 sits inside the vulnerable range of *multiple separate high-severity* GHSA advisories, not just the one medium-severity GHSA-6gmq-8vp8-gcm6 originally cited here — e.g. GHSA-w2rr-34g9-rvrj and GHSA-4w3w-2rp5-g8jm (both `>=0.9.0 <=0.9.10`, fixed in 0.9.11) and GHSA-c7q8-3ch8-vqpv (`>=0.9.0 <=0.9.11`, fixed only in 0.9.12) — confirmed live against the GitHub Advisory Database. `npm audit` never surfaced any of this (its advisory data doesn't cover these IDs for this package), which is the real severity that finally prompted applying the bump rather than continuing to defer it. Still dev-only and likely-unreachable in practice (this repo has no `ios:` scripts, never runs `cap add ios`), but "low risk to this repo" and "low severity" are different claims — only the first one was ever true.
-- **Two content claims flagged in round 8's content-accuracy pass but deliberately NOT auto-corrected**, both near/past the auditing model's own knowledge-cutoff confidence range: `doc-abcp-1`/`doc-abcp-2`'s claimed 7 July 2026 WHtR (waist-to-height ratio) body-composition standard replacing the tape test (specific date/directive/"no sex adjustment" detail unconfirmed), and an unnamed "BRS overview" entry's claimed continuation-pay eligibility window shift (8–12 years → 7–12 years, "as of 1 Jan 2026"). Worth a human subject-matter re-check next time either policy area comes up — do not treat silence here as confirmation either claim is correct.
+- ~~**Two content claims flagged in round 8** (WHtR body composition, BRS continuation pay window)~~ - rechecked 2026-12-26 against Army Directive 2026-13, the Army's 7 July 2026 WHtR article, MILPER 25-329 and the Nov 2026 reports of the 2027 window: `doc-abcp-1`/`doc-abcp-2` and the BRS cards already state them correctly (WHtR under 0.55, one standard; 7-12 years in 2026, 7-10 years from 1 Jan 2027). Closed.
 
 **Cleared 2026-09-14** (all four items below were verified fixed or already-fixed and removed from this list in the same pass):
 - ~~This file's version line/table gap between round 8 and round 9~~ — backfilled into §1's table above (v1.6.0, v1.7.0, GUIDON Flashcard OS, ACFT/AFT module scoping, the Rapid Fire steal mechanic, and the doctrine confidence-field backfill all now have real rows).

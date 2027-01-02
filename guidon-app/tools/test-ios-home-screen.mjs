@@ -186,6 +186,49 @@ try {
   check(asked.includes("./index.html") && ICON_TARGETS.every((t) => asked.includes("./icons/" + t.file)),
     "...while the app itself and its icons are always downloaded fresh", () => JSON.stringify(asked));
 
+  // ---- 8. a newer version is noticed on the way back in, not only at a cold start ----
+  // iOS brings a Home Screen app back as it was, for days, without loading it again.
+  await waitForRoute(page, "#/home");
+  writeFileSync(path.join(overlay, "sw.js"), sw.replace(/const VERSION = "[^"]*"/, 'const VERSION = "newer"'));
+  const comeBack = (minutes) => page.evaluate((m) => {
+    const real = Date.now; Date.now = () => real() + m * 60000;
+    try { document.dispatchEvent(new Event("visibilitychange")); } finally { Date.now = real; }
+  }, minutes);
+  await page.evaluate(async () => {
+    const reg = await navigator.serviceWorker.getRegistration(), real = reg.update.bind(reg);
+    window.__asked = 0; ServiceWorkerRegistration.prototype.update = function () { window.__asked++; return real(); };
+  });
+  await comeBack(5);
+  check((await page.evaluate(() => window.__asked)) === 0, "coming back after 5 minutes does not ask for a newer version again", "it asked within the hour");
+  await comeBack(61);
+  const offered = await until(page, () => !!document.querySelector(".pwa-update"));
+  check(offered && (await page.evaluate(() => window.__asked)) === 1, "coming back after an hour asks once, finds the newer version and offers it", "no update was offered");
+  const bar = await page.evaluate(() => {
+    const r = document.querySelector(".pwa-update").getBoundingClientRect(), nav = document.querySelector(".nav").getBoundingClientRect();
+    return { inside: r.left >= 0 && r.right <= innerWidth && r.bottom <= nav.top, tall: [...document.querySelectorAll(".pwa-update button")].every((b) => b.getBoundingClientRect().height >= 44) };
+  });
+  check(bar.inside && bar.tall, "the offer sits above the bottom menu with full-size buttons", () => JSON.stringify(bar));
+  await clickWhenStable(page, page.locator(".pwa-update button", { hasText: "Later" }));
+  check((await page.locator(".pwa-update").count()) === 0, "\"Later\" puts it away", "the offer stayed");
+  await comeBack(130);
+  await page.evaluate(() => { window.__before = true; });
+  await clickWhenStable(page, page.locator(".pwa-update button", { hasText: "Update now" }));
+  check(await until(page, () => !window.__before && !!document.querySelector("#route")), "\"Update now\" reloads into the newer version", "the app did not reload");
+  check((await page.evaluate(async () => (await caches.keys()).filter((n) => n !== "guidon-docs").join())) === "guidon-newer", "...and only the newer version is left on the device", "older versions were left behind");
+
+  // ---- 9. held sideways, the side menu clears the Dynamic Island ----
+  await page.setViewportSize({ width: 956, height: 440 });
+  const cdp = await context.newCDPSession(page);
+  await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { left: 62, right: 62, bottom: 21 } });
+  const rail = await until(page, () => {
+    const links = [...document.querySelectorAll(".nav :is(a, button)")].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0);
+    const nav = document.querySelector(".nav").getBoundingClientRect(), main = document.querySelector(".main").getBoundingClientRect();
+    return links.length > 3 && links.every((r) => r.left >= 62) && Math.round(nav.width) === 270 && main.left >= nav.right - 1;
+  });
+  check(rail, "sideways, every side-menu button starts clear of the Dynamic Island", "part of the side menu is under the Dynamic Island");
+  const stars = await page.evaluate(() => [...document.querySelectorAll(".nav .nav-pin-btn")].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0).map((r) => [r.width, r.height]));
+  check(stars.length > 0 && stars.every(([w, h]) => w >= 44 && h >= 44), "sideways, the pin stars are full touch size", () => JSON.stringify(stars.slice(0, 3)));
+
   expectNoConsoleNoise(noise, { ignore: [/library: offline/, /library: library text: 404/, /ERR_INTERNET_DISCONNECTED/] });
 } finally {
   try { rmSync(overlay, { recursive: true, force: true }); } catch (e) { /* temp folder; the OS clears it eventually */ }
